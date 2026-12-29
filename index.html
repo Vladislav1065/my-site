@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Мой первый сайт</title>
+<style>
+  body {
+    font-family: "PT Sans", Arial, sans-serif;
+    background: #0d0d0d;
+    color: #f0f0f0;
+    min-height: 100vh;
+    margin: 0;
+    padding: 70px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  /* ---- шапка ---- */
+  header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    z-index: 10;
+  }
+  .avatar-btn {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    background: #2a2a2a;
+    font-size: 22px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .avatar-btn:hover { background: #333; }
+  #userBtn {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    border: 1px solid #333;
+    background: #1e1e1e;
+    color: #f0f0f0;
+    font-size: 20px;
+    cursor: pointer;
+  }
+  /* ---- карточка участника в меню ---- */
+  #profileMenu {
+    position: fixed;
+    top: 62px; left: 16px;
+    width: 240px;
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 16px;
+    padding: 14px;
+    display: none;
+    z-index: 30;
+  }
+  #profileMenu.open { display: block; }
+  #profileMenu .prow { display: flex; align-items: center; gap: 10px; padding: 6px 4px; }
+  #profileMenu .mini {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .menu-item {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border: none; border-radius: 10px;
+    background: transparent;
+    color: #f0f0f0;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .menu-item:hover { background: #2a2a2a; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
+  .emoji-grid button {
+    font-size: 20px; padding: 6px; border-radius: 10px;
+    border: 1px solid #333; background: #2a2a2a; cursor: pointer;
+  }
+  .emoji-grid button.sel { border-color: #4f8cff; background: #22334d; }
+  .color-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .color-grid div { height: 26px; border-radius: 8px; cursor: pointer; border: 2px solid transparent; }
+  .color-grid div.sel { border-color: #fff; }
+  /* ---- карточки ---- */
+  .card {
+    background: #1e1e1e;
+    border: 1px solid #333333;
+    border-radius: 24px;
+    max-width: 420px;
+    width: 100%;
+    padding: 28px 24px;
+    text-align: center;
+  }
+  .card + .card { margin-top: 16px; }
+  button.action {
+    margin-top: 16px;
+    padding: 12px 26px;
+    border: none; border-radius: 12px;
+    background: #4f8cff; color: #fff;
+    font-size: 16px; font-weight: bold; cursor: pointer;
+  }
+  button.action:hover { background: #3a78e0; }
+  /* ---- участники ---- */
+  #search {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 14px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: 1px solid #333;
+    background: #2a2a2a;
+    color: #f0f0f0;
+    font-size: 14px;
+  }
+  #search:focus { outline: 1px solid #4f8cff; }
+  #membersList { margin-top: 12px; text-align: left; }
+  .member {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    cursor: pointer;
+    border: 1px solid transparent;
+  }
+  .member:hover { background: #2a2a2a; }
+  .member.me { border-color: #4f8cff; background: #1a2740; }
+  .member .ava {
+    width: 36px; height: 36px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px; flex-shrink: 0;
+  }
+  .member .name { font-weight: bold; font-size: 14px; }
+  .member .you { color: #4f8cff; font-size: 12px; margin-left: 6px; }
+  #noMembers { color: #9a9a9a; font-size: 13px; padding: 10px 0; }
+  /* ---- мини-профиль участника ---- */
+  #memberOverlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.65);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 40;
+  }
+  #memberOverlay.open { display: flex; }
+  #memberBox {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 20px;
+    width: 280px; padding: 24px;
+    text-align: center;
+  }
+  #memberBox .big {
+    width: 72px; height: 72px; border-radius: 50%;
+    margin: 0 auto 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 36px;
+  }
+  /* ---- окно входа ---- */
+  #overlay {
+    position: fixed; inset: 0;
+    background: rgba(0, 0, 0, 0.65);
+    display: none;
+    align-items: center; justify-content: center;
+    z-index: 20;
+  }
+  #overlay.open { display: flex; }
+  #authBox {
+    background: #1e1e1e;
+    border: 1px solid #333;
+    border-radius: 20px;
+    width: 320px; padding: 24px;
+  }
+  #authBox h2 { margin: 0 0 4px; font-size: 18px; }
+  #authBox .sub { color: #9a9a9a; font-size: 13px; margin-bottom: 14px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+  .tab {
+    flex: 1; padding: 8px; border-radius: 10px;
+    border: 1px solid #333; background: transparent;
+    color: #9a9a9a; cursor: pointer; font-weight: bold;
+  }
+  .tab.active { background: #2a2a2a; color: #f0f0f0; }
+  .field { text-align: left; margin-bottom: 10px; }
+  .field label { font-size: 13px; color: #9a9a9a; }
+  .field input {
+    width: 100%; box-sizing: border-box; margin-top: 4px;
+    padding: 10px 12px; border-radius: 10px;
+    border: 1px solid #333; background: #2a2a2a;
+    color: #f0f0f0; font-size: 14px;
+  }
+  #authMsg { min-height: 18px; font-size: 13px; color: #ff6b6b; margin: 4px 0; }
+  #authSubmit {
+    width: 100%; padding: 11px; border: none; border-radius: 10px;
+    background: #4f8cff; color: #fff; font-weight: bold; cursor: pointer;
+  }
+  #logoutBtn {
+    display: none; margin-top: 6px; padding: 6px 14px;
+    border-radius: 10px; border: 1px solid #333;
+    background: transparent; color: #9a9a9a;
+    cursor: pointer; font-size: 13px;
+  }
+</style>
+</head>
+<body>
+<header>
+  <button class="avatar-btn" id="avatarBtn" title="Профиль">👤</button>
+  <button class="avatar-btn" id="userBtn" title="Личный кабинет">🚪</button>
+</header>
+
+<!-- Меню профиля -->
+<div id="profileMenu">
+  <div class="prow">
+    <div class="mini" id="menuAvatar">👤</div>
+    <div><b id="menuNick">Гость</b></div>
+  </div>
+  <hr style="border:none;border-top:1px solid #333;margin:8px 0;">
+  <div id="avatarPicker" style="display:none;">
+    <div style="font-size:12px;color:#9a9a9a;margin-bottom:4px;">Выберите эмодзи:</div>
+    <div class="emoji-grid" id="emojiGrid"></div>
+    <div style="font-size:12px;color:#9a9a9a;margin:6px 0 4px;">Выберите цвет:</div>
+    <div class="color-grid" id="colorGrid"></div>
+  </div>
+  <button class="menu-item" id="changeAvatarBtn" onclick="toggleAvatarPicker()">🎨 Сменить аватар</button>
+  <button class="menu-item" id="renameBtn" style="display:none;" onclick="renameUser()">✏️ Сменить ник</button>
+  <button class="menu-item" id="menuLogout" style="display:none;" onclick="logout()">🚪 Выйти</button>
+</div>
+
+<main class="card">
+  <h1>Мой первый сайт</h1>
+  <p>Привет! Это моя страница.</p>
+  <button class="action" onclick="openAuth()">Личный кабинет</button>
+</main>
+
+<!-- Список участников -->
+<main class="card">
+  <h2 style="margin:0;">Участники</h2>
+  <input id="search" placeholder="🔍 Найти участника…" oninput="renderMembers()">
+  <div id="membersList"></div>
+</main>
+
+<!-- Мини-профиль участника -->
+<div id="memberOverlay" onclick="if(event.target===this)this.classList.remove('open')">
+  <div id="memberBox">
+    <div class="big" id="mAva">👤</div>
+    <h3 id="mName" style="margin:0 0 4px;"></h3>
+    <div style="color:#9a9a9a;font-size:13px;">Участник сайта</div>
+    <button class="action" style="width:100%;margin-top:14px;"
+            onclick="document.getElementById('memberOverlay').classList.remove('open')">Закрыть</button>
+  </div>
+</div>
+
+<!-- Окно входа / регистрации -->
+<div id="overlay">
+  <div id="authBox">
+    <h2>Личный кабинет</h2>
+    <div class="sub">Войдите или создайте аккаунт</div>
+    <div class="tabs">
+      <button class="tab active" id="tabLogin"  onclick="switchTab('login')">Вход</button>
+      <button class="tab"        id="tabSignup" onclick="switchTab('signup')">Регистрация</button>
+    </div>
+    <div class="field">
+      <label>Ник</label>
+      <input id="login" maxlength="20" placeholder="например, Alex">
+    </div>
+    <div class="field">
+      <label>Пароль</label>
+      <input id="pass" type="password" maxlength="40" placeholder="••••••">
+    </div>
+    <div id="authMsg"></div>
+    <button id="authSubmit" onclick="submitAuth()">Войти</button>
+    <button id="logoutBtn" onclick="logout()">Выйти из аккаунта</button>
+  </div>
+</div>
+
+<script>
+const LS_USERS = "site_users";
+const LS_SESSION = "site_session";
+const EMOJIS = ["👤","🐱","🚀","😎","🦊","🐸","👾","⭐","🔥","🎮"];
+const COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c"];
+
+function getUsers() { return JSON.parse(localStorage.getItem(LS_USERS) || "{}"); }
+function saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); }
+function currentUser() { return localStorage.getItem(LS_SESSION); }
+function getProfile(nick) {
+  const raw = localStorage.getItem("site_profile_" + nick);
+  if (raw) { try { return JSON.parse(raw); } catch(e) {} }
+  return { emoji: "👤", color: "#2a2a2a" };
+}
+function saveProfile(nick, p) {
+  localStorage.setItem("site_profile_" + nick, JSON.stringify(p));
+}
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------- участники ---------- */
+function renderMembers() {
+  const users = getUsers();
+  const me = currentUser();
+  const q = document.getElementById("search").value.trim().toLowerCase();
+  const box = document.getElementById("membersList");
+  box.innerHTML = "";
+  const names = Object.keys(users).filter(n => n.toLowerCase().includes(q));
+  if (!names.length) {
+    box.innerHTML = '<div id="noMembers">Никого не найдено.</div>';
+    return;
+  }
+  names.sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b)));
+  names.forEach(n => {
+    const p = getProfile(n);
+    const row = document.createElement("div");
+    row.className = "member" + (n === me ? " me" : "");
+    row.innerHTML =
+      '<div class="ava" style="background:' + p.color + '">' + p.emoji + '</div>' +
+      '<div><span class="name">' + n + '</span>' +
+      (n === me ? '<span class="you">— это вы</span>' : '') + '</div>';
+    row.onclick = () => openMember(n);
+    box.appendChild(row);
+  });
+}
+
+function openMember(nick) {
+  const p = getProfile(nick);
+  document.getElementById("mAva").textContent = p.emoji;
+  document.getElementById("mAva").style.background = p.color;
+  document.getElementById("mName").textContent = nick;
+  document.getElementById("memberOverlay").classList.add("open");
+}
+
+/* ---------- вход / выход ---------- */
+document.getElementById("overlay").onclick = e => {
+  if (e.target.id === "overlay") closeAuth();
+};
+
+function openAuth() {
+  closeProfileMenu();
+  switchTab(currentUser() ? null : "login");
+  document.getElementById("overlay").classList.add("open");
+}
+function closeAuth() { document.getElementById("overlay").classList.remove("open"); }
+
+function switchTab(tab) {
+  document.getElementById("tabLogin").classList.toggle("active", tab === "login");
+  document.getElementById("tabSignup").classList.toggle("active", tab === "signup");
+  document.getElementById("authSubmit").textContent = tab === "signup" ? "Создать аккаунт" : "Войти";
+  document.getElementById("authSubmit").dataset.mode = tab;
+  document.getElementById("authMsg").textContent = "";
+  document.getElementById("logoutBtn").style.display = "none";
+}
+
+async function submitAuth() {
+  const mode = document.getElementById("authSubmit").dataset.mode;
+  const login = document.getElementById("login").value.trim();
+  const pass  = document.getElementById("pass").value;
+  const msg   = document.getElementById("authMsg");
+  if (!login || !pass) { msg.textContent = "Заполните ник и пароль."; return; }
+  if (mode === "signup" && pass.length < 4) { msg.textContent = "Пароль — минимум 4 символа."; return; }
+
+  const users = getUsers();
+  const hash = await sha256(pass);
+  if (mode === "signup") {
+    if (users[login]) { msg.textContent = "Ник уже занят."; return; }
+    users[login] = hash;
+    saveUsers(users);
+  } else {
+    if (users[login] !== hash) { msg.textContent = "Неверный ник или пароль."; return; }
+  }
+  localStorage.setItem(LS_SESSION, login);
+  refreshAll();
+  msg.style.color = "#7ee787";
+  msg.textContent = mode === "signup" ? "Аккаунт создан!" : "Вы вошли!";
+  setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 700);
+}
+
+function logout() {
+  localStorage.removeItem(LS_SESSION);
+  refreshAll();
+  switchTab("login");
+  closeProfileMenu();
+}
+
+function renameUser() {
+  const nick = prompt("Новый ник:", currentUser());
+  if (!nick) return;
+  const users = getUsers();
+  const old = currentUser();
+  if (nick !== old && users[nick]) { alert("Ник уже занят."); return; }
+  users[nick] = users[old];
+  delete users[old];
+  saveUsers(users);
+  saveProfile(nick, getProfile(old));
+  localStorage.removeItem("site_profile_" + old);
+  localStorage.setItem(LS_SESSION, nick);
+  refreshAll();
+}
+
+/* ---------- аватар ---------- */
+function toggleAvatarPicker() {
+  const p = document.getElementById("avatarPicker");
+  p.style.display = p.style.display === "none" ? "block" : "none";
+  if (p.style.display === "block") buildPickers();
+}
+
+function buildPickers() {
+  const prof = getProfile(currentUser());
+  const eg = document.getElementById("emojiGrid");
+  eg.innerHTML = "";
+  EMOJIS.forEach(e => {
+    const b = document.createElement("button");
+    b.textContent = e;
+    b.className = e === prof.emoji ? "sel" : "";
+    b.onclick = () => { prof.emoji = e; saveProfile(currentUser(), prof); refreshAll(); buildPickers(); };
+    eg.appendChild(b);
+  });
+  const cg = document.getElementById("colorGrid");
+  cg.innerHTML = "";
+  COLORS.forEach(c => {
+    const d = document.createElement("div");
+    d.style.background = c;
+    d.className = c === prof.color ? "sel" : "";
+    d.onclick = () => { prof.color = c; saveProfile(currentUser(), prof); refreshAll(); buildPickers(); };
+    cg.appendChild(d);
+  });
+}
+
+/* ---------- меню профиля ---------- */
+document.getElementById("avatarBtn").onclick = () => {
+  document.getElementById("profileMenu").classList.toggle("open");
+};
+document.addEventListener("click", e => {
+  const m = document.getElementById("profileMenu");
+  if (m.classList.contains("open") && !m.contains(e.target) &&
+      e.target.id !== "avatarBtn") closeProfileMenu();
+});
+function closeProfileMenu() {
+  document.getElementById("profileMenu").classList.remove("open");
+  document.getElementById("avatarPicker").style.display = "none";
+}
+
+/* ---------- обновление экрана ---------- */
+function refreshAll() {
+  const user = currentUser();
+  const prof = user ? getProfile(user) : { emoji: "👤", color: "#2a2a2a" };
+
+  const ab = document.getElementById("avatarBtn");
+  ab.textContent = prof.emoji;
+  ab.style.background = user ? prof.color : "#2a2a2a";
+
+  document.getElementById("menuAvatar").textContent = prof.emoji;
+  document.getElementById("menuAvatar").style.background = prof.color;
+  document.getElementById("menuNick").textContent = user || "Гость";
+
+  document.getElementById("changeAvatarBtn").style.display = user ? "block" : "none";
+  document.getElementById("renameBtn").style.display = user ? "block" : "none";
+  document.getElementById("menuLogout").style.display = user ? "block" : "none";
+  document.getElementById("userBtn").textContent = user ? "🚪" : "🚪";
+
+  if (user) {
+    document.getElementById("logoutBtn").style.display = "block";
+    document.getElementById("authSubmit").style.display = "none";
+    document.querySelector(".tabs").style.display = "none";
+    document.querySelector("#authBox .sub").textContent = "Вы вошли как " + user;
+  } else {
+    document.getElementById("logoutBtn").style.display = "none";
+    document.getElementById("authSubmit").style.display = "block";
+    document.querySelector(".tabs").style.display = "flex";
+    document.querySelector("#authBox .sub").textContent = "Войдите или создайте аккаунт";
+  }
+  renderMembers();
+}
+refreshAll();
+</script>
+</body>
+</html>
