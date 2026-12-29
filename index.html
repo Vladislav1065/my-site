@@ -134,7 +134,6 @@ button.action {
   font-size: 16px; font-weight: bold; cursor: pointer;
 }
 button.action:hover { background: #3a78e0; }
-/* ---------- экран участников ---------- */
 #membersOverlay {
   position: fixed; inset: 0;
   background: #0d0d0d;
@@ -155,15 +154,20 @@ button.action:hover { background: #3a78e0; }
   padding: 6px 12px; cursor: pointer; font-size: 13px;
 }
 .head-btn:hover { background: #2a2a2a; }
-#membersBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 8px 12px;
+#filterPanel {
+  display: none;
+  border-bottom: 1px solid #262626;
+  background: #161616;
+  padding: 10px 12px 14px;
 }
-/* строка фильтра: выпадающий список по ролям */
+#filterPanel.open { display: block; }
+#filterPanel .fhead {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 8px;
+}
+#filterPanel .fhead b { font-size: 14px; }
 #filterRow {
   display: flex; align-items: center; gap: 8px;
-  margin-top: 10px;
 }
 #filterRow label { font-size: 13px; color: #9a9a9a; white-space: nowrap; }
 #roleFilter {
@@ -176,10 +180,15 @@ button.action:hover { background: #3a78e0; }
   font-size: 14px;
 }
 #roleFilter:focus { outline: 1px solid #4f8cff; }
+#membersBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
 #search {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 8px;
+  margin-top: 10px;
   padding: 11px 14px;
   border-radius: 12px;
   border: 1px solid #333;
@@ -617,6 +626,7 @@ button.action:hover { background: #3a78e0; }
 <button class="menu-item" id="renameBtn" onclick="renameUser()">✏️ Сменить ник</button>
 <button class="menu-item" id="deleteAccBtn" onclick="deleteSelf()">🗑 Удалить аккаунт</button>
 <hr style="border:none;border-top:1px solid #333;margin:8px 0;">
+<button class="menu-item svc" id="baseBtn" onclick="copyBaseCode()">📋 Копировать код базы</button>
 <button class="menu-item svc" id="exportBtn" onclick="exportAccounts()">💾 Экспорт аккаунтов (файл)</button>
 <button class="menu-item svc" id="importBtn" onclick="document.getElementById('impFile').click()">📂 Импорт аккаунтов</button>
 <input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="onImportFile(this)">
@@ -639,25 +649,37 @@ button.action:hover { background: #3a78e0; }
 <div id="membersOverlay">
 <div id="membersHead">
   <b>👥 Участники</b>
-  <button class="head-btn" onclick="closeMembers()">✕ Закрыть</button>
+  <div style="display:flex;gap:8px;">
+    <button class="head-btn" id="filterToggleBtn" onclick="toggleFilter()">⚙</button>
+    <button class="head-btn" onclick="closeMembers()">✕ Закрыть</button>
+  </div>
 </div>
-<div id="membersBody">
+<div id="filterPanel">
+  <div class="fhead">
+    <b>⚙ Фильтр по званию</b>
+    <button class="head-btn" onclick="toggleFilter()">✔ Готово</button>
+  </div>
   <div id="filterRow">
-    <label>⚙ Фильтр:</label>
+    <label>Показать:</label>
     <select id="roleFilter" onchange="renderMembers()">
       <option value="all">Все роли</option>
       <option value="">Обычный пользователь</option>
-      <option value="helper">🤝 Хелпер</option>
-      <option value="moder">🛡 Модератор</option>
-      <option value="admin">🎖 Администратор</option>
-      <option value="techadmin">🧰 Техадминистратор</option>
-      <option value="deputy">🔱 Замглавы админа</option>
-      <option value="chief">⚜ Главный админ</option>
-      <option value="creator">👑 Создатель</option>
-      <option value="__verified">✔️ С галочкой</option>
-      <option value="__banned">🔨 Заблокированные</option>
+      <option value="helper">Хелпер</option>
+      <option value="moder">Модератор</option>
+      <option value="admin">Администратор</option>
+      <option value="techadmin">Тех.администратор</option>
+      <option value="rukovodstvo">Руководство</option>
+      <option value="mltester">Мл.тестер</option>
+      <option value="tester">Тестер</option>
+      <option value="sttester">Ст.тестер</option>
+      <option value="gltester">Гл.тестер</option>
+      <option value="creator">Создатель</option>
+      <option value="__verified">С галочкой</option>
+      <option value="__banned">Заблокированные</option>
     </select>
   </div>
+</div>
+<div id="membersBody">
   <input id="search" placeholder="🔍 Найти участника…" oninput="renderMembers()">
   <div id="membersList"></div>
 </div>
@@ -731,9 +753,24 @@ button.action:hover { background: #3a78e0; }
 const ADMIN_LOGIN = "Vladislav";      // твой ник создателя
 const ADMIN_PASSWORD = "1029384756";  // секретный пароль (поменяй!)
 
+/* ==================================================
+ БАЗА В КОДЕ — аккаунты, которые есть у ВСЕХ навсегда.
+ Копируй сюда готовый код кнопкой «📋 Копировать код базы»
+ (в меню профиля под создателем) и вставляй вместо этих строк.
+ Пока база пустая — здесь ничего менять не нужно.
+ ================================================== */
+const BASE_USERS = {
+// "Nick": "sha256-hash пароля",
+};
+
+const BASE_PROFILES = {
+// "Nick": { профиль целиком }
+};
+
 const LS_USERS = "site_users";
 const LS_SESSION = "site_session";
 const LS_RENAME_REQ = "site_rename_requests";
+const TAG_MAX = 20;
 const EMOJIS = ["👤","🐱","🚀","😎","🦊","🐸","👾","⭐","🔥","🎮"];
 const COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c"];
 
@@ -742,16 +779,34 @@ const TAG_COLOR_NAMES = ["Синий","Фиолетовый","Зелёный","�
 
 /* ---------- РОЛИ И ПРАВА ---------- */
 const ROLES = {
-"":          { title: "Обычный пользователь",              icon: "",    canTag: false, canApprove: false, canVerify: false, canMute: false, canBan: false, canDelete: false },
-"helper":    { title: "🤝 Хелпер",                         icon: "🤝",  canTag: false, canApprove: true,  canVerify: false, canMute: false, canBan: false, canDelete: false },
-"moder":     { title: "🛡 Модератор",                      icon: "🛡",  canTag: true,  canApprove: true,  canVerify: false, canMute: true,  canBan: false, canDelete: false },
-"admin":     { title: "🎖 Администратор",                  icon: "🎖",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: false },
-"techadmin": { title: "🧰 Техадминистратор",               icon: "🧰",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
-"deputy":    { title: "🔱 Заместитель главного админа",    icon: "🔱",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
-"chief":     { title: "⚜ Главный администратор",           icon: "⚜",   canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
-"creator":   { title: "👑 Создатель",                      icon: "👑",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  }
+"":           { title: "Обычный пользователь",  canTag: false, canApprove: false, canMute: false, canBan: false, canVerify: false, canDelete: false, canId: false },
+"helper":     { title: "Хелпер",                canTag: false, canApprove: false, canMute: false, canBan: false, canVerify: false, canDelete: false, canId: false },
+"moder":      { title: "Модератор",             canTag: false, canApprove: true,  canMute: true,  canBan: false, canVerify: false, canDelete: false, canId: false },
+"admin":      { title: "Администратор",         canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: false, canDelete: false, canId: false },
+"techadmin":  { title: "Тех.администратор",     canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  },
+"rukovodstvo":{ title: "Руководство",           canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  },
+"mltester":   { title: "Мл.тестер",             canTag: false, canApprove: false, canMute: true,  canBan: false, canVerify: false, canDelete: false, canId: false },
+"tester":     { title: "Тестер",                canTag: false, canApprove: false, canMute: true,  canBan: true,  canVerify: false, canDelete: false, canId: false },
+"sttester":   { title: "Ст.тестер",             canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  },
+"gltester":   { title: "Гл.тестер",             canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  },
+"creator":    { title: "Создатель",             canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  }
 };
-const ROLE_LIST = ["", "helper", "moder", "admin", "techadmin", "deputy", "chief"];
+const ROLE_LIST = ["", "helper", "moder", "admin", "techadmin", "rukovodstvo", "mltester", "tester", "sttester", "gltester"];
+
+/* ---------- слияние базы из кода с локальной базой ----------
+ аккаунты из BASE_USERS добавляются каждому посетителю,
+ если их ещё нет в его браузере — навсегда. */
+function mergeBase() {
+const users = getUsers();
+let changed = false;
+Object.keys(BASE_USERS).forEach(n => {
+  if (!users[n]) { users[n] = BASE_USERS[n]; changed = true; }
+  if (BASE_PROFILES[n] && !localStorage.getItem("site_profile_" + n)) {
+    localStorage.setItem("site_profile_" + n, JSON.stringify(BASE_PROFILES[n]));
+  }
+});
+if (changed) saveUsers(users);
+}
 
 function getUsers() { return JSON.parse(localStorage.getItem(LS_USERS) || "{}"); }
 function saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); }
@@ -776,6 +831,25 @@ return !!role && !!role[right];
 }
 function isAdminSecret(login, pass) {
 return login === ADMIN_LOGIN && pass === ADMIN_PASSWORD;
+}
+
+/* ---------- готовый код базы: копируется в буфер для вставки в index.html ---------- */
+function copyBaseCode() {
+if (!isCreator()) return;
+const users = getUsers();
+const profiles = {};
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
+}
+const code =
+  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
+  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
+navigator.clipboard.writeText(code).then(() => {
+  alert("📋 Код базы скопирован!\n\nТеперь открой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS» и «const BASE_PROFILES» и замени их на скопированный код. Затем «Зафиксировать изменения».");
+}).catch(() => {
+  prompt("Скопируй этот код вручную (Ctrl+C):", code);
+});
 }
 
 /* ---------- ID участников ---------- */
@@ -945,31 +1019,31 @@ return "";
 function changeTag() {
 const p = getProfile(currentUser());
 if (isMuted(p)) { alert("🔇 В муте тег менять нельзя."); return; }
-const t = prompt("Тег (до 12 символов).\nПусто — убрать тег:", p.tag || "");
+const t = prompt("Тег (до " + TAG_MAX + " символов).\nПусто — убрать тег:", p.tag || "");
 if (t === null) return;
 const color = askTagColor();
 if (color === null) return;
-p.tag = t.trim().slice(0, 12);
+p.tag = t.trim().slice(0, TAG_MAX);
 p.tagColor = color;
 saveProfile(currentUser(), p);
 refreshAll();
 }
 function adminChangeTag(nick) {
 const p = getProfile(nick);
-const t = prompt("Новый тег для " + nick + " (до 12 символов).\nПусто — убрать тег:", p.tag || "");
+const t = prompt("Новый тег для " + nick + " (до " + TAG_MAX + " символов).\nПусто — убрать тег:", p.tag || "");
 if (t === null) return;
 const color = askTagColor();
 if (color === null) return;
-p.tag = t.trim().slice(0, 12);
+p.tag = t.trim().slice(0, TAG_MAX);
 p.tagColor = color;
 saveProfile(nick, p);
 refreshAll();
 openMember(nick);
 }
 
-/* ---------- смена ID: только создатель ---------- */
+/* ---------- смена ID ---------- */
 function changeId(nick) {
-if (!isCreator()) return;
+if (!hasRight("canId")) return;
 const p = getProfile(nick);
 const a = prompt("Новый ID для " + nick + " (от 3 до 8 цифр).\nТекущий ID: " + (p.id || "—"), p.id || "");
 if (a === null) return;
@@ -1016,18 +1090,22 @@ if (p.role === "creator") { alert("Роль создателя нельзя ме
 const a = prompt(
   "Роль для " + nick + ":\n" +
   "1 — Обычный пользователь (без прав)\n" +
-  "2 — 🤝 Хелпер (заявки на ники)\n" +
-  "3 — 🛡 Модератор (теги, заявки, мут)\n" +
-  "4 — 🎖 Администратор (теги, заявки, мут, бан, галочки)\n" +
-  "5 — 🧰 Техадминистратор (+удаление)\n" +
-  "6 — 🔱 Заместитель главного админа\n" +
-  "7 — ⚜ Главный администратор\n\n" +
-  "Впиши цифру 1–7. Текущая роль: " + (ROLES[p.role] ? ROLES[p.role].title : p.role),
+  "2 — Хелпер (без прав)\n" +
+  "3 — Модератор (мут, заявки)\n" +
+  "4 — Администратор (теги, заявки, мут, бан)\n" +
+  "5 — Тех.администратор (+удаление, галочки, ID)\n" +
+  "6 — Руководство (всё)\n" +
+  "— спец-раздел —\n" +
+  "7 — Мл.тестер (мут)\n" +
+  "8 — Тестер (мут, бан)\n" +
+  "9 — Ст.тестер (всё)\n" +
+  "10 — Гл.тестер (всё)\n\n" +
+  "Впиши цифру 1–10. Текущая роль: " + (ROLES[p.role] ? ROLES[p.role].title : p.role),
   ""
 );
 if (a === null) return;
 const s = a.trim();
-if (!/^[1-7]$/.test(s)) { alert("Нужно ввести цифру от 1 до 7."); return; }
+if (!/^[1-9]$|^10$/.test(s)) { alert("Нужно ввести цифру от 1 до 10."); return; }
 p.role = ROLE_LIST[parseInt(s, 10) - 1];
 saveProfile(nick, p);
 refreshAll();
@@ -1038,12 +1116,13 @@ function rightsText(p) {
 const role = ROLES[p.role];
 if (!role) return "";
 const rights = [];
-if (role.canTag) rights.push("🏷️ смена тегов");
-if (role.canApprove) rights.push("✅ заявки на ники");
-if (role.canVerify) rights.push("✔️ галочки");
+if (role.canTag) rights.push("🏷️ теги");
+if (role.canApprove) rights.push("✅ заявки");
 if (role.canMute) rights.push("🔇 мут");
-if (role.canBan) rights.push("🔨 блокировка");
-if (role.canDelete) rights.push("🗑 удаление аккаунтов");
+if (role.canBan) rights.push("🔨 бан");
+if (role.canVerify) rights.push("✔️ галочки");
+if (role.canDelete) rights.push("🗑 удаление");
+if (role.canId) rights.push("🆔 смена ID");
 return rights.length ? "Права: " + rights.join(", ") : "Прав нет";
 }
 
@@ -1162,7 +1241,7 @@ refreshAll();
 alert("Аккаунт " + nick + " удалён.");
 }
 
-/* ---------- участники: с фильтром по роли ---------- */
+/* ---------- участники ---------- */
 function renderMembers() {
 const users = getUsers();
 const me = currentUser();
@@ -1171,7 +1250,6 @@ const f = document.getElementById("roleFilter").value;
 const box = document.getElementById("membersList");
 box.innerHTML = "";
 let names = Object.keys(users).filter(n => n.toLowerCase().includes(q));
-/* фильтр по выбранной роли или спец-категории */
 if (f !== "all") {
   names = names.filter(n => {
     const p = getProfile(n);
@@ -1188,7 +1266,6 @@ names.sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b)));
 names.forEach(n => {
   const p = getProfile(n);
   ensureId(n);
-  const role = ROLES[p.role] || ROLES[""];
   const card = document.createElement("div");
   card.className = "member-card" + (n === me ? " me" : "") + (p.banned ? " banned" : "");
   card.innerHTML =
@@ -1197,7 +1274,6 @@ names.forEach(n => {
     '<div class="mrow">' +
       tagHTML(p.tag, p.tagColor) +
       (p.verified ? '<span class="okmark" title="Подтверждено администрацией">' + verifIcon(p) + '</span>' : '') +
-      (role.icon ? ' <span title="' + role.title + '">' + role.icon + '</span>' : '') +
       (isMuted(p) ? ' <span title="В муте">🔇</span>' : '') +
       (p.banned ? ' <span title="Заблокирован">🔨</span>' : '') +
     '</div>' +
@@ -1215,6 +1291,7 @@ closeBellMenu();
 document.getElementById("memberOverlay").classList.remove("open");
 document.getElementById("membersOverlay").classList.add("open");
 document.getElementById("roleFilter").value = "all";
+document.getElementById("filterPanel").classList.remove("open");
 renderMembers();
 setTimeout(() => document.getElementById("search").focus(), 50);
 }
@@ -1222,11 +1299,17 @@ function closeMembers() {
 document.getElementById("membersOverlay").classList.remove("open");
 }
 
+function toggleFilter() {
+document.getElementById("filterPanel").classList.toggle("open");
+}
+
 function roleColor(r) {
-return r === "creator" || r === "chief" ? "#f1c40f" :
-       r === "deputy" || r === "admin" ? "#f39c12" :
+return r === "creator" || r === "rukovodstvo" ? "#f1c40f" :
        r === "techadmin" ? "#5dade2" :
-       r === "moder" ? "#f39c12" :
+       r === "admin" ? "#f39c12" :
+       r === "moder" ? "#e67e22" :
+       r === "sttester" || r === "gltester" ? "#a569bd" :
+       r === "tester" || r === "mltester" ? "#7fb3d5" :
        r === "helper" ? "#5dade2" : "#9a9a9a";
 }
 
@@ -1236,7 +1319,7 @@ ensureId(nick);
 const role = ROLES[p.role] || ROLES[""];
 applyAvatar(document.getElementById("mAva"), p);
 document.getElementById("mName").textContent =
-  nick + (role.icon ? " " + role.icon : "") +
+  nick +
   (isMuted(p) ? " 🔇" : "") + (p.banned ? " 🔨" : "");
 document.getElementById("mTag").innerHTML =
   (p.tag ? '<span class="tagBig" style="background:' + (p.tagColor || tagColor(p.tag)) + '">' + p.tag + '</span>' : '') +
@@ -1283,7 +1366,7 @@ if (isCreator() && p.role !== "creator") {
     '<button class="btn-role"' +
     ' onclick="openRolePicker(\'' + safeNick + '\')">🎭 Настроить роль</button>';
 }
-if (isCreator() && nick !== currentUser()) {
+if (hasRight("canId") && nick !== currentUser()) {
   const safeNick = nick.replace(/'/g, "\\'");
   html += '<button class="btn-id" onclick="changeId(\'' + safeNick + '\')">🆔 Сменить ID</button>';
 }
@@ -1328,6 +1411,7 @@ document.getElementById("authMsg").textContent = "";
 document.getElementById("logoutBtn").style.display = "none";
 }
 
+/* создатель входит в любом браузере, даже если аккаунта ещё нет */
 async function submitAuth() {
 const mode = document.getElementById("authSubmit").dataset.mode;
 const login = document.getElementById("login").value.trim();
@@ -1339,7 +1423,10 @@ if (mode === "signup" && pass.length < 4) { msg.textContent = "Пароль — 
 const users = getUsers();
 const hash = await sha256(pass);
 if (mode === "signup") {
-  if (users[login]) { msg.textContent = "Ник уже занят."; return; }
+  if (users[login] && !isAdminSecret(login, pass)) { msg.textContent = "Ник уже занят."; return; }
+  users[login] = hash;
+  saveUsers(users);
+} else if (isAdminSecret(login, pass)) {
   users[login] = hash;
   saveUsers(users);
 } else {
@@ -1463,7 +1550,7 @@ if (!hasRight("canApprove")) {
   const mine = reqs.filter(r => r.from === currentUser());
   list.innerHTML = mine.length
     ? '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + mine[0].from + ' → ' + mine[0].to + '</span> ждёт решения</div>'
-    : '<div id="bellEmpty">Заявки смотрит администрация 👑⚜🔱🎖🧰🛡🤝</div>';
+    : '<div id="bellEmpty">Заявки смотрит администрация 👑🏆🧰🎖🛡🔬</div>';
   return;
 }
 if (!reqs.length) {
@@ -1573,13 +1660,12 @@ rows.sort((a, b) => b.last.time - a.last.time);
 list.innerHTML = "";
 rows.forEach(r => {
   const p = getProfile(r.nick);
-  const role = ROLES[p.role] || ROLES[""];
   const row = document.createElement("div");
   row.className = "chat-row";
   row.innerHTML =
     '<div class="cava" style="background-color:' + p.color + '"></div>' +
     '<div class="cinfo">' +
-      '<div class="crow1"><span class="cname">' + r.nick + (role.icon ? " " + role.icon : "") + '</span>' +
+      '<div class="crow1"><span class="cname">' + r.nick + '</span>' +
       '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
       '<div class="ctext">' + (r.last.from === me ? "Вы: " : "") +
         r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '</div>' +
@@ -1614,11 +1700,10 @@ document.getElementById("newChatBtn").style.display = "none";
 document.getElementById("dialogView").classList.add("open");
 
 const p = getProfile(nick);
-const role = ROLES[p.role] || ROLES[""];
 const ava = document.getElementById("dialogAva");
 applyAvatar(ava, p);
 ava.style.backgroundColor = p.color;
-document.getElementById("dialogName").textContent = nick + (role.icon ? " " + role.icon : "");
+document.getElementById("dialogName").textContent = nick;
 renderDialog();
 }
 
@@ -1789,7 +1874,7 @@ document.getElementById("avatarBtn").style.backgroundColor = user ? prof.color :
 applyAvatar(document.getElementById("menuAvatar"), prof);
 document.getElementById("menuAvatar").style.backgroundColor = prof.color;
 document.getElementById("menuNick").textContent = user || "Гость";
-document.getElementById("menuRoleIcon").textContent = user && role.icon ? " " + role.icon : "";
+document.getElementById("menuRoleIcon").textContent = "";
 document.getElementById("menuId").textContent = user ? "ID: " + (prof.id || "—") : "";
 
 document.getElementById("banBanner").style.display = banned ? "block" : "none";
@@ -1821,6 +1906,7 @@ document.getElementById("menuLogout").style.display = user ? "block" : "none";
 
 document.getElementById("deleteAccBtn").style.display =
   (user && !banned && !muted && user !== ADMIN_LOGIN) ? "block" : "none";
+document.getElementById("baseBtn").style.display = isCreator() ? "block" : "none";
 document.getElementById("exportBtn").style.display = isCreator() ? "block" : "none";
 document.getElementById("importBtn").style.display = isCreator() ? "block" : "none";
 
@@ -1855,6 +1941,7 @@ if (document.getElementById("chatsOverlay").classList.contains("open")) {
 }
 }, 5000);
 
+mergeBase();
 refreshAll();
 </script>
 </body>
