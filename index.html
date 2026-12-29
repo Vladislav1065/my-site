@@ -11,7 +11,7 @@ body {
   color: #f0f0f0;
   min-height: 100vh;
   margin: 0;
-  padding: 70px 16px 40px;
+  padding: 70px 16px 90px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -38,24 +38,37 @@ header {
   overflow: visible;
 }
 .avatar-btn:hover { background: #333; }
-.right-btns { display: flex; gap: 8px; }
-#bellBadge {
+.nav-pill {
+  height: 42px; padding: 0 14px;
+  border-radius: 21px;
+  border: 1px solid #333;
+  background: #2a2a2a;
+  color: #f0f0f0;
+  font-size: 13px; font-weight: bold;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  white-space: nowrap;
+}
+.nav-pill:hover { background: #333; }
+.right-btns, .left-btns { display: flex; gap: 8px; }
+#bellBadge, #chatBadge {
   position: absolute;
   top: -4px; right: -4px;
   min-width: 18px; height: 18px;
   padding: 0 4px;
   border-radius: 9px;
-  background: #e74c3c;
   color: #fff;
   font-size: 11px;
   font-weight: bold;
   display: none;
   align-items: center; justify-content: center;
 }
+#bellBadge { background: #e74c3c; }
+#chatBadge { background: #4f8cff; }
 #profileMenu, #bellMenu {
   position: fixed;
   top: 62px;
-  width: 280px;
+  width: 290px;
   background: #1e1e1e;
   border: 1px solid #333;
   border-radius: 16px;
@@ -94,6 +107,7 @@ header {
   cursor: pointer;
 }
 .menu-item:hover { background: #2a2a2a; }
+.menu-item.svc { color: #9a9a9a; }
 .emoji-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 8px 0; }
 .emoji-grid button {
   font-size: 20px; padding: 6px; border-radius: 10px;
@@ -109,22 +123,63 @@ header {
   border-radius: 24px;
   max-width: 420px;
   width: 100%;
-  padding: 28px 24px;
+  padding: 24px 20px;
   text-align: center;
 }
-.card + .card { margin-top: 16px; }
 button.action {
-  margin-top: 16px;
+  margin-top: 12px;
   padding: 12px 26px;
   border: none; border-radius: 12px;
   background: #4f8cff; color: #fff;
   font-size: 16px; font-weight: bold; cursor: pointer;
 }
 button.action:hover { background: #3a78e0; }
+/* ---------- экран участников ---------- */
+#membersOverlay {
+  position: fixed; inset: 0;
+  background: #0d0d0d;
+  display: none;
+  flex-direction: column;
+  z-index: 50;
+}
+#membersOverlay.open { display: flex; }
+#membersHead {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #262626;
+}
+#membersHead b { font-size: 17px; }
+.head-btn {
+  border: 1px solid #333; border-radius: 10px;
+  background: #1e1e1e; color: #f0f0f0;
+  padding: 6px 12px; cursor: pointer; font-size: 13px;
+}
+.head-btn:hover { background: #2a2a2a; }
+#membersBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+/* строка фильтра: выпадающий список по ролям */
+#filterRow {
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 10px;
+}
+#filterRow label { font-size: 13px; color: #9a9a9a; white-space: nowrap; }
+#roleFilter {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #333;
+  background: #2a2a2a;
+  color: #f0f0f0;
+  font-size: 14px;
+}
+#roleFilter:focus { outline: 1px solid #4f8cff; }
 #search {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 14px;
+  margin-top: 8px;
   padding: 11px 14px;
   border-radius: 12px;
   border: 1px solid #333;
@@ -133,39 +188,52 @@ button.action:hover { background: #3a78e0; }
   font-size: 14px;
 }
 #search:focus { outline: 1px solid #4f8cff; }
-#membersList { margin-top: 12px; text-align: left; }
-.member {
-  display: flex; align-items: center; gap: 10px;
-  padding: 8px 10px;
-  border-radius: 12px;
+#membersList { margin-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+.member-card {
+  background: #161616;
+  border: 1px solid #333;
+  border-radius: 20px;
+  padding: 18px 14px;
   cursor: pointer;
-  border: 1px solid transparent;
+  text-align: center;
 }
-.member:hover { background: #2a2a2a; }
-.member.me { border-color: #4f8cff; background: #1a2740; }
-.member.banned { border-color: #e74c3c; }
-.member .ava {
-  width: 36px; height: 36px; border-radius: 50%;
+.member-card:hover { border-color: #444; background: #1a1a1a; }
+.member-card.me { border-color: #4f8cff; }
+.member-card.banned { border-color: #e74c3c; }
+.member-card .big {
+  width: 84px; height: 84px; border-radius: 50%;
+  margin: 0 auto 8px;
   display: flex; align-items: center; justify-content: center;
-  font-size: 19px; flex-shrink: 0;
+  font-size: 40px;
   overflow: hidden;
 }
-.member .name { font-weight: bold; font-size: 14px; }
-.member .you { color: #4f8cff; font-size: 12px; margin-left: 6px; }
+.member-card .mname { font-weight: bold; font-size: 16px; }
+.member-card .mrow {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: 6px; flex-wrap: wrap;
+}
+.member-card .okmark { color: #2ecc71; font-size: 14px; font-weight: bold; }
+.member-card .idline {
+  margin-top: 8px;
+  font-family: monospace;
+  color: #9a9a9a;
+  font-size: 13px;
+  letter-spacing: 1px;
+}
 #noMembers { color: #9a9a9a; font-size: 13px; padding: 10px 0; }
 #memberOverlay {
   position: fixed; inset: 0;
   background: rgba(0,0,0,0.65);
   display: none;
   align-items: center; justify-content: center;
-  z-index: 40;
+  z-index: 60;
 }
 #memberOverlay.open { display: flex; }
 #memberBox {
   background: #1e1e1e;
   border: 1px solid #333;
   border-radius: 20px;
-  width: 280px; padding: 24px;
+  width: 300px; padding: 24px;
   text-align: center;
 }
 #memberBox .big {
@@ -184,7 +252,13 @@ button.action:hover { background: #3a78e0; }
   color: #fff;
   margin-top: 6px;
 }
-/* красная плашка блокировки */
+#memberBox .idBig {
+  font-family: monospace;
+  color: #9a9a9a;
+  font-size: 13px;
+  margin-top: 6px;
+  letter-spacing: 1px;
+}
 #banBanner {
   position: fixed;
   top: 62px; left: 16px; right: 16px;
@@ -195,6 +269,21 @@ button.action:hover { background: #3a78e0; }
   border-radius: 14px;
   padding: 12px 16px;
   color: #ff9a9a;
+  font-size: 14px;
+  text-align: center;
+  display: none;
+  z-index: 15;
+}
+#muteBanner {
+  position: fixed;
+  top: 62px; left: 16px; right: 16px;
+  max-width: 420px;
+  margin: 0 auto;
+  background: #3d2a10;
+  border: 1px solid #e67e22;
+  border-radius: 14px;
+  padding: 12px 16px;
+  color: #ffd9a0;
   font-size: 14px;
   text-align: center;
   display: none;
@@ -279,6 +368,41 @@ button.action:hover { background: #3a78e0; }
   font-size: 14px;
 }
 .btn-role:hover { background: #d68910; }
+.btn-id {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #16a085; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-id:hover { background: #138a72; }
+.btn-verif {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #2ecc71; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-verif:hover { background: #27ae60; }
+.btn-unverif {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #5d6d7e; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-unverif:hover { background: #4a5765; }
+.btn-mute {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #e67e22; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-mute:hover { background: #ca6f1e; }
+.btn-unmute {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #48c9b0; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-unmute:hover { background: #45b39d; }
 .btn-ban {
   width: 100%; margin-top: 8px; padding: 10px;
   border: none; border-radius: 10px;
@@ -293,6 +417,20 @@ button.action:hover { background: #3a78e0; }
   font-size: 14px;
 }
 .btn-unban:hover { background: #27ae60; }
+.btn-del {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #7b241c; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-del:hover { background: #943126; }
+.btn-msg {
+  width: 100%; margin-top: 8px; padding: 10px;
+  border: none; border-radius: 10px;
+  background: #4f8cff; color: #fff; font-weight: bold; cursor: pointer;
+  font-size: 14px;
+}
+.btn-msg:hover { background: #3a78e0; }
 .rights-line {
   text-align: left;
   font-size: 12px;
@@ -300,24 +438,171 @@ button.action:hover { background: #3a78e0; }
   margin-top: 8px;
   line-height: 1.5;
 }
+#chatFab {
+  position: fixed;
+  bottom: 18px; left: 50%;
+  transform: translateX(-50%);
+  width: 58px; height: 58px;
+  border-radius: 50%;
+  border: 1px solid #4f8cff;
+  background: #22334d;
+  font-size: 26px;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 35;
+  box-shadow: 0 4px 18px rgba(79,140,255,0.35);
+}
+#chatFab:hover { background: #2a3f63; }
+#chatsOverlay {
+  position: fixed; inset: 0;
+  background: #0d0d0d;
+  display: none;
+  flex-direction: column;
+  z-index: 50;
+}
+#chatsOverlay.open { display: flex; }
+#chatsHead {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #262626;
+}
+#chatsHead b { font-size: 17px; }
+#chatsList, #dialogView {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+.chat-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  cursor: pointer;
+}
+.chat-row:hover { background: #1a1a1a; }
+.chat-row .cava {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; flex-shrink: 0;
+  overflow: hidden;
+}
+.chat-row .cinfo { flex: 1; min-width: 0; text-align: left; }
+.chat-row .crow1 { display: flex; justify-content: space-between; gap: 8px; }
+.chat-row .cname { font-weight: bold; font-size: 15px; }
+.chat-row .ctime { color: #7a7a7a; font-size: 12px; flex-shrink: 0; }
+.chat-row .ctext {
+  color: #9a9a9a; font-size: 13px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: 2px;
+}
+.chat-row .cbadge {
+  min-width: 20px; height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: #4f8cff; color: #fff;
+  font-size: 11px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+#chatsEmpty { color: #9a9a9a; font-size: 14px; text-align: center; padding: 40px 0; }
+#dialogView { display: none; flex-direction: column; }
+#dialogView.open { display: flex; }
+#dialogHead {
+  position: sticky; top: 0;
+  display: flex; align-items: center; gap: 10px;
+  background: #0d0d0d;
+  padding: 10px 12px;
+  border-bottom: 1px solid #262626;
+  z-index: 2;
+}
+#dialogBack {
+  border: none; background: transparent; color: #9a9a9a;
+  font-size: 20px; cursor: pointer; padding: 4px 8px;
+}
+#dialogBack:hover { color: #f0f0f0; }
+#dialogHead .dava {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; overflow: hidden; flex-shrink: 0;
+}
+#dialogHead .dname { font-weight: bold; font-size: 15px; }
+#dialogMsgs {
+  flex: 1;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 4px;
+}
+.msg {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  max-width: 85%;
+}
+.msg.mine { flex-direction: row-reverse; align-self: flex-end; }
+.msg .mbubble {
+  background: #2a2a2a;
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-size: 14px;
+  word-break: break-word;
+}
+.msg.mine .mbubble { background: #2b3d5c; }
+.msg .mhead { font-size: 11px; color: #9a9a9a; margin-bottom: 3px; }
+.msg .mhead .mnick { font-weight: bold; color: #f0f0f0; font-size: 12px; }
+.msg .mdel {
+  background: transparent; border: none; color: #7b241c;
+  cursor: pointer; font-size: 13px; padding: 0 4px;
+}
+.msg .mdel:hover { color: #ff6b6b; }
+#dialogEmpty { color: #9a9a9a; font-size: 13px; text-align: center; padding: 30px 0; }
+#dialogForm {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid #262626;
+  background: #0d0d0d;
+  position: sticky; bottom: 0;
+}
+#dialogInput {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 20px;
+  border: 1px solid #333;
+  background: #1e1e1e;
+  color: #f0f0f0;
+  font-size: 14px;
+}
+#dialogInput:focus { outline: 1px solid #4f8cff; }
+#dialogSend {
+  width: 42px; height: 42px;
+  border: none; border-radius: 50%;
+  background: #4f8cff; color: #fff;
+  font-weight: bold; cursor: pointer;
+  font-size: 17px;
+}
+#dialogSend:hover { background: #3a78e0; }
+#dialogNote { color: #9a9a9a; font-size: 12px; text-align: center; padding: 0 12px 8px; background: #0d0d0d; }
 </style>
 </head>
 <body>
 <header>
-<button class="avatar-btn" id="avatarBtn" title="Профиль">👤</button>
+<div class="left-btns">
+  <button class="avatar-btn" id="avatarBtn" title="Профиль">👤</button>
+  <button class="nav-pill" id="searchBtn" title="Список участников">🔍 Список участников</button>
+</div>
 <div class="right-btns">
   <button class="avatar-btn" id="bellBtn" title="Заявки">🔔<span id="bellBadge"></span></button>
   <button class="avatar-btn" id="userBtn" title="Личный кабинет">🚪</button>
 </div>
 </header>
 
-<div id="banBanner">🔨 Этот аккаунт заблокирован создателем. Функции сайта недоступны.</div>
+<div id="banBanner">🔨 Этот аккаунт заблокирован администрацией. Функции сайта недоступны.</div>
+<div id="muteBanner"></div>
 
 <div id="profileMenu">
 <div class="prow">
   <div class="mini" id="menuAvatar">👤</div>
   <div><b id="menuNick">Гость</b><span id="menuRoleIcon"></span><span class="tag-pill" id="menuTag" style="display:none;"></span></div>
 </div>
+<div style="text-align:left;margin-top:4px;font-family:monospace;color:#9a9a9a;font-size:13px;" id="menuId"></div>
 <hr style="border:none;border-top:1px solid #333;margin:8px 0;">
 <div id="avatarPicker" style="display:none;">
   <div style="font-size:12px;color:#9a9a9a;margin-bottom:4px;">Выберите эмодзи:</div>
@@ -330,6 +615,11 @@ button.action:hover { background: #3a78e0; }
 <button class="menu-item" id="changeAvatarBtn" onclick="toggleAvatarPicker()">🎨 Сменить аватар</button>
 <button class="menu-item" id="changeTagBtn" onclick="changeTag()">🏷️ Сменить тег</button>
 <button class="menu-item" id="renameBtn" onclick="renameUser()">✏️ Сменить ник</button>
+<button class="menu-item" id="deleteAccBtn" onclick="deleteSelf()">🗑 Удалить аккаунт</button>
+<hr style="border:none;border-top:1px solid #333;margin:8px 0;">
+<button class="menu-item svc" id="exportBtn" onclick="exportAccounts()">💾 Экспорт аккаунтов (файл)</button>
+<button class="menu-item svc" id="importBtn" onclick="document.getElementById('impFile').click()">📂 Импорт аккаунтов</button>
+<input type="file" id="impFile" accept="application/json,.json" style="display:none" onchange="onImportFile(this)">
 <button class="menu-item" id="menuLogout" onclick="logout()">🚪 Выйти</button>
 </div>
 
@@ -344,18 +634,67 @@ button.action:hover { background: #3a78e0; }
 <button class="action" onclick="openAuth()">Личный кабинет</button>
 </main>
 
-<main class="card">
-<h2 style="margin:0;">Участники</h2>
-<input id="search" placeholder="🔍 Найти участника…" oninput="renderMembers()">
-<div id="membersList"></div>
-</main>
+<button id="chatFab" title="Чаты">💬<span id="chatBadge"></span></button>
+
+<div id="membersOverlay">
+<div id="membersHead">
+  <b>👥 Участники</b>
+  <button class="head-btn" onclick="closeMembers()">✕ Закрыть</button>
+</div>
+<div id="membersBody">
+  <div id="filterRow">
+    <label>⚙ Фильтр:</label>
+    <select id="roleFilter" onchange="renderMembers()">
+      <option value="all">Все роли</option>
+      <option value="">Обычный пользователь</option>
+      <option value="helper">🤝 Хелпер</option>
+      <option value="moder">🛡 Модератор</option>
+      <option value="admin">🎖 Администратор</option>
+      <option value="techadmin">🧰 Техадминистратор</option>
+      <option value="deputy">🔱 Замглавы админа</option>
+      <option value="chief">⚜ Главный админ</option>
+      <option value="creator">👑 Создатель</option>
+      <option value="__verified">✔️ С галочкой</option>
+      <option value="__banned">🔨 Заблокированные</option>
+    </select>
+  </div>
+  <input id="search" placeholder="🔍 Найти участника…" oninput="renderMembers()">
+  <div id="membersList"></div>
+</div>
+</div>
+
+<div id="chatsOverlay">
+<div id="chatsHead">
+  <b>💬 Чаты</b>
+  <div style="display:flex;gap:8px;">
+    <button class="head-btn" id="newChatBtn" onclick="showNewChatPicker()">✏️ Новый чат</button>
+    <button class="head-btn" onclick="closeChats()">✕ Закрыть</button>
+  </div>
+</div>
+<div id="chatsList"></div>
+<div id="dialogView">
+  <div id="dialogHead">
+    <button id="dialogBack" onclick="backToChats()">←</button>
+    <div class="dava" id="dialogAva">👤</div>
+    <div class="dname" id="dialogName"></div>
+  </div>
+  <div id="dialogMsgs"></div>
+  <div id="dialogNote"></div>
+  <div id="dialogForm">
+    <input id="dialogInput" maxlength="300" placeholder="Сообщение…"
+           onkeydown="if(event.key==='Enter'){sendDialog();}">
+    <button id="dialogSend" onclick="sendDialog()">➤</button>
+  </div>
+</div>
+</div>
 
 <div id="memberOverlay" onclick="if(event.target===this)this.classList.remove('open')">
 <div id="memberBox">
   <div class="big" id="mAva">👤</div>
   <h3 id="mName" style="margin:0 0 4px;"></h3>
   <div id="mTag"></div>
-  <div id="mRole" style="color:#9a9a9a;font-size:13px;">Участник сайта</div>
+  <div class="idBig" id="mId"></div>
+  <div id="mRole" style="color:#9a9a9a;font-size:13px;">Обычный пользователь</div>
   <div class="rights-line" id="mRights"></div>
   <div id="mAdmin"></div>
   <button class="action" style="width:100%;margin-top:10px;"
@@ -401,22 +740,18 @@ const COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c"];
 const TAG_COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c","#00b8d4","#ff4081","#8d6e63"];
 const TAG_COLOR_NAMES = ["Синий","Фиолетовый","Зелёный","Оранжевый","Красный","Голубой","Розовый","Коричневый"];
 
-/* ---------- РОЛИ И ПРАВА ----------
- Права:
- canTag     — менять теги и цвета (себе и другим)
- canApprove — решать заявки на смену ника
- canBan     — блокировать и разблокировать участников
-*/
+/* ---------- РОЛИ И ПРАВА ---------- */
 const ROLES = {
-"":       { title: "Обычный пользователь",           icon: "",    canTag: false, canApprove: false, canBan: false },
-"helper": { title: "🤝 Хелпер",                      icon: "🤝",  canTag: false, canApprove: true,  canBan: false },
-"moder":  { title: "🛡 Модератор",                   icon: "🛡",  canTag: true,  canApprove: true,  canBan: false },
-"deputy": { title: "🔱 Заместитель администратора",  icon: "🔱",  canTag: true,  canApprove: true,  canBan: true  },
-"chief":  { title: "⚜ Главный администратор",        icon: "⚜",   canTag: true,  canApprove: true,  canBan: true  },
-"admin":  { title: "👑 Создатель",                   icon: "👑",  canTag: true,  canApprove: true,  canBan: true  }
+"":          { title: "Обычный пользователь",              icon: "",    canTag: false, canApprove: false, canVerify: false, canMute: false, canBan: false, canDelete: false },
+"helper":    { title: "🤝 Хелпер",                         icon: "🤝",  canTag: false, canApprove: true,  canVerify: false, canMute: false, canBan: false, canDelete: false },
+"moder":     { title: "🛡 Модератор",                      icon: "🛡",  canTag: true,  canApprove: true,  canVerify: false, canMute: true,  canBan: false, canDelete: false },
+"admin":     { title: "🎖 Администратор",                  icon: "🎖",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: false },
+"techadmin": { title: "🧰 Техадминистратор",               icon: "🧰",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
+"deputy":    { title: "🔱 Заместитель главного админа",    icon: "🔱",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
+"chief":     { title: "⚜ Главный администратор",           icon: "⚜",   canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  },
+"creator":   { title: "👑 Создатель",                      icon: "👑",  canTag: true,  canApprove: true,  canVerify: true,  canMute: true,  canBan: true,  canDelete: true  }
 };
-/* порядок списка в окне выдачи роли (1-5) */
-const ROLE_LIST = ["", "helper", "moder", "deputy", "chief"];
+const ROLE_LIST = ["", "helper", "moder", "admin", "techadmin", "deputy", "chief"];
 
 function getUsers() { return JSON.parse(localStorage.getItem(LS_USERS) || "{}"); }
 function saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); }
@@ -424,14 +759,14 @@ function currentUser() { return localStorage.getItem(LS_SESSION); }
 function getProfile(nick) {
 const raw = localStorage.getItem("site_profile_" + nick);
 if (raw) { try { return JSON.parse(raw); } catch(e) {} }
-return { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false };
+return { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "", verified: false, verifIcon: "" };
 }
 function saveProfile(nick, p) {
 localStorage.setItem("site_profile_" + nick, JSON.stringify(p));
 }
-function isAdmin() {
+function isCreator() {
 const u = currentUser();
-return !!u && getProfile(u).role === "admin";
+return !!u && getProfile(u).role === "creator";
 }
 function hasRight(right) {
 const u = currentUser();
@@ -443,6 +778,42 @@ function isAdminSecret(login, pass) {
 return login === ADMIN_LOGIN && pass === ADMIN_PASSWORD;
 }
 
+/* ---------- ID участников ---------- */
+function idTaken(users, id) {
+return Object.keys(users).some(n => getProfile(n).id === id);
+}
+function genId(users) {
+for (let tries = 0; tries < 50; tries++) {
+  const id = String(Math.floor(100000 + Math.random() * 900000));
+  if (!idTaken(users, id)) return id;
+}
+return String(Date.now() % 1000000);
+}
+function ensureId(nick) {
+const p = getProfile(nick);
+if (p.id) return p.id;
+p.id = genId(getUsers());
+saveProfile(nick, p);
+return p.id;
+}
+
+/* ---------- мут ---------- */
+function isMuted(p) {
+return !!p.mutedUntil && p.mutedUntil > Date.now();
+}
+function fmtDur(ms) {
+const m = Math.max(1, Math.round(ms / 60000));
+if (m < 60) return m + " мин";
+const h = Math.floor(m / 60), rm = m % 60;
+if (h < 24) return h + " ч" + (rm ? " " + rm + " мин" : "");
+const d = Math.floor(h / 24), rh = h % 24;
+if (d < 30) return d + " дн" + (rh ? " " + rh + " ч" : "");
+const mo = Math.floor(d / 30), rd = d % 30;
+if (mo < 12) return mo + " мес" + (rd ? " " + rd + " дн" : "");
+const y = Math.floor(mo / 12), rmo = mo % 12;
+return y + " год" + (rmo ? " " + rmo + " мес" : "");
+}
+
 function getRenameReqs() {
 try { return JSON.parse(localStorage.getItem(LS_RENAME_REQ) || "[]"); } catch(e) { return []; }
 }
@@ -451,6 +822,51 @@ function saveRenameReqs(r) { localStorage.setItem(LS_RENAME_REQ, JSON.stringify(
 async function sha256(text) {
 const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
 return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/* ---------- экспорт и импорт ---------- */
+function exportAccounts() {
+const data = { users: getUsers(), profiles: {}, requests: getRenameReqs(), dialogs: {}, seen: {}, exported: new Date().toISOString() };
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k.indexOf("site_profile_") === 0) data.profiles[k] = localStorage.getItem(k);
+  if (k.indexOf("site_chat_") === 0) data.dialogs[k] = localStorage.getItem(k);
+  if (k.indexOf("site_seen_") === 0) data.seen[k] = localStorage.getItem(k);
+}
+const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+const a = document.createElement("a");
+a.href = URL.createObjectURL(blob);
+a.download = "site_accounts.json";
+a.click();
+URL.revokeObjectURL(a.href);
+}
+function onImportFile(input) {
+const file = input.files && input.files[0];
+input.value = "";
+if (!file) return;
+const reader = new FileReader();
+reader.onload = e => {
+  try {
+    const data = JSON.parse(e.target.result);
+    if (!data.users) { alert("В этом файле нет базы аккаунтов."); return; }
+    const users = getUsers();
+    Object.assign(users, data.users);
+    saveUsers(users);
+    Object.keys(data.profiles || {}).forEach(k => {
+      if (k.indexOf("site_profile_") === 0) localStorage.setItem(k, data.profiles[k]);
+    });
+    Object.keys(data.dialogs || {}).forEach(k => {
+      if (k.indexOf("site_chat_") === 0) localStorage.setItem(k, data.dialogs[k]);
+    });
+    Object.keys(data.seen || {}).forEach(k => {
+      if (k.indexOf("site_seen_") === 0) localStorage.setItem(k, data.seen[k]);
+    });
+    if (data.requests) saveRenameReqs(data.requests);
+    refreshAll();
+    alert("✅ Аккаунты импортированы — теперь они есть и в этом браузере.");
+  } catch(err) { alert("Не удалось прочитать файл. Нужен файл экспорта .json."); }
+};
+reader.readAsText(file);
 }
 
 /* ---------- аватарка ---------- */
@@ -528,6 +944,7 @@ return "";
 }
 function changeTag() {
 const p = getProfile(currentUser());
+if (isMuted(p)) { alert("🔇 В муте тег менять нельзя."); return; }
 const t = prompt("Тег (до 12 символов).\nПусто — убрать тег:", p.tag || "");
 if (t === null) return;
 const color = askTagColor();
@@ -550,24 +967,67 @@ refreshAll();
 openMember(nick);
 }
 
+/* ---------- смена ID: только создатель ---------- */
+function changeId(nick) {
+if (!isCreator()) return;
+const p = getProfile(nick);
+const a = prompt("Новый ID для " + nick + " (от 3 до 8 цифр).\nТекущий ID: " + (p.id || "—"), p.id || "");
+if (a === null) return;
+const s = a.trim();
+if (!/^\d{3,8}$/.test(s)) { alert("ID — только цифры, от 3 до 8 знаков."); return; }
+if (s === p.id) return;
+if (idTaken(getUsers(), s)) { alert("Такой ID уже занят другим участником."); return; }
+p.id = s;
+saveProfile(nick, p);
+refreshAll();
+openMember(nick);
+}
+
+/* ---------- галочки ---------- */
+function verifIcon(p) {
+return p.verifIcon || "✔";
+}
+function toggleVerify(nick) {
+if (!hasRight("canVerify")) return;
+const p = getProfile(nick);
+if (p.verified) {
+  p.verified = false;
+  p.verifIcon = "";
+} else {
+  const s = prompt(
+    "Галочка для " + nick + ":\n" +
+    "Пусто — стандартная зелёная ✔\n" +
+    "Можно вписать свой символ или эмодзи, например: ✅ 💎 ⭐ 🏅",
+    ""
+  );
+  if (s === null) return;
+  p.verified = true;
+  p.verifIcon = s.trim().slice(0, 4) || "✔";
+}
+saveProfile(nick, p);
+refreshAll();
+openMember(nick);
+}
+
 /* ---------- роли ---------- */
-/* выдаёт роль только создатель, список 1-5 */
 function openRolePicker(nick) {
 const p = getProfile(nick);
-if (p.role === "admin") { alert("Роль создателя нельзя менять."); return; }
+if (p.role === "creator") { alert("Роль создателя нельзя менять."); return; }
 const a = prompt(
   "Роль для " + nick + ":\n" +
   "1 — Обычный пользователь (без прав)\n" +
   "2 — 🤝 Хелпер (заявки на ники)\n" +
-  "3 — 🛡 Модератор (теги, заявки)\n" +
-  "4 — 🔱 Заместитель администратора (теги, заявки, бан)\n" +
-  "5 — ⚜ Главный администратор (теги, заявки, бан)\n\n" +
-  "Впиши цифру 1–5. Текущая роль: " + (ROLES[p.role] ? ROLES[p.role].title : p.role),
+  "3 — 🛡 Модератор (теги, заявки, мут)\n" +
+  "4 — 🎖 Администратор (теги, заявки, мут, бан, галочки)\n" +
+  "5 — 🧰 Техадминистратор (+удаление)\n" +
+  "6 — 🔱 Заместитель главного админа\n" +
+  "7 — ⚜ Главный администратор\n\n" +
+  "Впиши цифру 1–7. Текущая роль: " + (ROLES[p.role] ? ROLES[p.role].title : p.role),
   ""
 );
 if (a === null) return;
 const s = a.trim();
-if (!/^[1-5]$/.test(s)) { alert("Нужно ввести цифру от 1 до 5."); return; }
+if (!/^[1-7]$/.test(s)) { alert("Нужно ввести цифру от 1 до 7."); return; }
 p.role = ROLE_LIST[parseInt(s, 10) - 1];
 saveProfile(nick, p);
 refreshAll();
@@ -580,15 +1040,74 @@ if (!role) return "";
 const rights = [];
 if (role.canTag) rights.push("🏷️ смена тегов");
 if (role.canApprove) rights.push("✅ заявки на ники");
+if (role.canVerify) rights.push("✔️ галочки");
+if (role.canMute) rights.push("🔇 мут");
 if (role.canBan) rights.push("🔨 блокировка");
+if (role.canDelete) rights.push("🗑 удаление аккаунтов");
 return rights.length ? "Права: " + rights.join(", ") : "Прав нет";
+}
+
+/* ---------- мут ---------- */
+function parseMuteDuration(s) {
+s = s.trim().toLowerCase().replace(",", ".");
+if (/^\d+(\.\d+)?$/.test(s)) return Math.round(parseFloat(s) * 60000);
+const m = s.match(/^(\d+(?:\.\d+)?)\s*(ч|д|н|м|г)$/);
+if (!m) return null;
+const v = parseFloat(m[1]);
+const k = { "ч": 60, "д": 1440, "н": 10080, "м": 43200, "г": 525600 }[m[2]];
+return Math.round(v * k * 60000);
+}
+function muteUser(nick) {
+if (!hasRight("canMute")) return;
+const p = getProfile(nick);
+if (p.role === "creator") { alert("Создателя замутить нельзя."); return; }
+if (nick === currentUser()) { alert("Себя замутить нельзя 🙂"); return; }
+const a = prompt(
+  "Категория мута для " + nick + ":\n" +
+  "1 — 10 минут\n2 — 30 минут\n3 — 1 час\n4 — 24 часа (1 день)\n" +
+  "5 — 7 дней\n6 — 30 дней\n7 — 6 месяцев\n8 — Год\n9 — Свой срок\n\n" +
+  "Впиши цифру 1–9 или сразу длительность: 90 (минут), 2ч, 5д, 2н, 3м, 1г",
+  ""
+);
+if (a === null) return;
+const s = a.trim();
+let ms = null;
+const cats = [10, 30, 60, 1440, 7*1440, 30*1440, 6*43200, 365*1440];
+if (/^[1-9]$/.test(s)) {
+  if (s === "9") {
+    const c = prompt("Своя длительность. Примеры: 90 (минут), 2ч, 5д, 2н, 3м (месяца), 1г", "30м");
+    if (c === null) return;
+    ms = parseMuteDuration(c);
+  } else {
+    ms = cats[parseInt(s, 10) - 1] * 60000;
+  }
+} else {
+  ms = parseMuteDuration(s);
+}
+if (ms === null) { alert("Не понял выбор. Впиши цифру 1–9 или длительность: 90, 2ч, 5д, 2н, 3м, 1г"); return; }
+const why = prompt("Причина мута для " + nick + " (покажется в его карточке):", "");
+if (why === null) return;
+p.mutedUntil = Date.now() + ms;
+p.muteReason = why.trim().slice(0, 60);
+saveProfile(nick, p);
+refreshAll();
+openMember(nick);
+}
+function unmuteUser(nick) {
+if (!hasRight("canMute")) return;
+const p = getProfile(nick);
+p.mutedUntil = 0;
+p.muteReason = "";
+saveProfile(nick, p);
+refreshAll();
+openMember(nick);
 }
 
 /* ---------- бан и разбан ---------- */
 function banUser(nick) {
 if (!hasRight("canBan")) return;
 const p = getProfile(nick);
-if (p.role === "admin") { alert("Создателя забанить нельзя."); return; }
+if (p.role === "creator") { alert("Создателя забанить нельзя."); return; }
 if (nick === currentUser()) { alert("Себя забанить нельзя 🙂"); return; }
 const why = prompt("Причина блокировки для " + nick + " (покажется в его карточке):", "");
 if (why === null) return;
@@ -608,80 +1127,181 @@ refreshAll();
 openMember(nick);
 }
 
-/* ---------- участники ---------- */
+/* ---------- удаление аккаунтов ---------- */
+function deleteSelf() {
+const me = currentUser();
+if (!me) return;
+if (me === ADMIN_LOGIN) { alert("Аккаунт создателя удалить нельзя."); return; }
+const a = prompt("Впиши слово УДАЛИТЬ, чтобы подтвердить. Аккаунт и профиль исчезнут безвозвратно:", "");
+if (a === null) return;
+if (a.trim().toUpperCase() !== "УДАЛИТЬ") { alert("Слово не совпало — аккаунт не удалён."); return; }
+const users = getUsers();
+delete users[me];
+saveUsers(users);
+localStorage.removeItem("site_profile_" + me);
+saveRenameReqs(getRenameReqs().filter(r => r.from !== me));
+logout();
+alert("Аккаунт удалён.");
+}
+function deleteAccount(nick) {
+if (!hasRight("canDelete")) return;
+if (nick === currentUser()) { deleteSelf(); return; }
+if (nick === ADMIN_LOGIN || getProfile(nick).role === "creator") {
+  alert("Аккаунт создателя удалить нельзя.");
+  return;
+}
+const a = prompt("Удалить аккаунт " + nick + "? Впиши УДАЛИТЬ для подтверждения:", "");
+if (a === null) return;
+if (a.trim().toUpperCase() !== "УДАЛИТЬ") { alert("Слово не совпало — аккаунт не удалён."); return; }
+const users = getUsers();
+delete users[nick];
+saveUsers(users);
+localStorage.removeItem("site_profile_" + nick);
+saveRenameReqs(getRenameReqs().filter(r => r.from !== nick));
+refreshAll();
+alert("Аккаунт " + nick + " удалён.");
+}
+
+/* ---------- участники: с фильтром по роли ---------- */
 function renderMembers() {
 const users = getUsers();
 const me = currentUser();
 const q = document.getElementById("search").value.trim().toLowerCase();
+const f = document.getElementById("roleFilter").value;
 const box = document.getElementById("membersList");
 box.innerHTML = "";
-const names = Object.keys(users).filter(n => n.toLowerCase().includes(q));
+let names = Object.keys(users).filter(n => n.toLowerCase().includes(q));
+/* фильтр по выбранной роли или спец-категории */
+if (f !== "all") {
+  names = names.filter(n => {
+    const p = getProfile(n);
+    if (f === "__verified") return !!p.verified;
+    if (f === "__banned") return !!p.banned;
+    return p.role === f;
+  });
+}
 if (!names.length) {
-  box.innerHTML = '<div id="noMembers">Никого не найдено.</div>';
+  box.innerHTML = '<div id="noMembers">По этому фильтру никого не найдено.</div>';
   return;
 }
 names.sort((a, b) => (a === me ? -1 : b === me ? 1 : a.localeCompare(b)));
 names.forEach(n => {
   const p = getProfile(n);
+  ensureId(n);
   const role = ROLES[p.role] || ROLES[""];
-  const row = document.createElement("div");
-  row.className = "member" + (n === me ? " me" : "") + (p.banned ? " banned" : "");
-  row.innerHTML =
-    '<div class="ava" style="background-color:' + p.color + '"></div>' +
-    '<div><span class="name">' + n + '</span>' +
-    (p.banned ? ' <span title="Заблокирован">🔨</span>' : '') +
-    (role.icon ? ' <span title="' + role.title + '">' + role.icon + '</span>' : '') +
-    (n === me ? '<span class="you">— это вы</span>' : '') +
-    tagHTML(p.tag, p.tagColor) + '</div>';
-  applyAvatar(row.querySelector(".ava"), p);
-  row.onclick = () => openMember(n);
-  box.appendChild(row);
+  const card = document.createElement("div");
+  card.className = "member-card" + (n === me ? " me" : "") + (p.banned ? " banned" : "");
+  card.innerHTML =
+    '<div class="big" style="background-color:' + p.color + '"></div>' +
+    '<div class="mname">' + n + '</div>' +
+    '<div class="mrow">' +
+      tagHTML(p.tag, p.tagColor) +
+      (p.verified ? '<span class="okmark" title="Подтверждено администрацией">' + verifIcon(p) + '</span>' : '') +
+      (role.icon ? ' <span title="' + role.title + '">' + role.icon + '</span>' : '') +
+      (isMuted(p) ? ' <span title="В муте">🔇</span>' : '') +
+      (p.banned ? ' <span title="Заблокирован">🔨</span>' : '') +
+    '</div>' +
+    '<div class="idline">ID: ' + p.id + '</div>' +
+    (n === me ? '<div style="color:#4f8cff;font-size:11px;margin-top:4px;">— это вы —</div>' : '');
+  applyAvatar(card.querySelector(".big"), p);
+  card.onclick = () => openMember(n);
+  box.appendChild(card);
 });
+}
+
+function openMembers() {
+closeProfileMenu();
+closeBellMenu();
+document.getElementById("memberOverlay").classList.remove("open");
+document.getElementById("membersOverlay").classList.add("open");
+document.getElementById("roleFilter").value = "all";
+renderMembers();
+setTimeout(() => document.getElementById("search").focus(), 50);
+}
+function closeMembers() {
+document.getElementById("membersOverlay").classList.remove("open");
+}
+
+function roleColor(r) {
+return r === "creator" || r === "chief" ? "#f1c40f" :
+       r === "deputy" || r === "admin" ? "#f39c12" :
+       r === "techadmin" ? "#5dade2" :
+       r === "moder" ? "#f39c12" :
+       r === "helper" ? "#5dade2" : "#9a9a9a";
 }
 
 function openMember(nick) {
 const p = getProfile(nick);
+ensureId(nick);
 const role = ROLES[p.role] || ROLES[""];
 applyAvatar(document.getElementById("mAva"), p);
-document.getElementById("mName").textContent = nick + (role.icon ? " " + role.icon : "") + (p.banned ? " 🔨" : "");
-document.getElementById("mTag").innerHTML = p.tag
-  ? '<span class="tagBig" style="background:' + (p.tagColor || tagColor(p.tag)) + '">' + p.tag + '</span>'
-  : '';
+document.getElementById("mName").textContent =
+  nick + (role.icon ? " " + role.icon : "") +
+  (isMuted(p) ? " 🔇" : "") + (p.banned ? " 🔨" : "");
+document.getElementById("mTag").innerHTML =
+  (p.tag ? '<span class="tagBig" style="background:' + (p.tagColor || tagColor(p.tag)) + '">' + p.tag + '</span>' : '') +
+  (p.verified ? ' <span class="okmark" style="font-size:16px;">' + verifIcon(p) + '</span>' : '');
+document.getElementById("mId").textContent = "ID: " + p.id;
 const roleDiv = document.getElementById("mRole");
 if (p.banned) {
   roleDiv.textContent = "🔨 Заблокирован" + (p.banReason ? ": " + p.banReason : "");
   roleDiv.style.color = "#ff6b6b";
 } else {
   roleDiv.textContent = role.title;
-  roleDiv.style.color =
-    p.role === "admin" ? "#f1c40f" :
-    p.role === "chief" ? "#f1c40f" :
-    p.role === "deputy" ? "#f39c12" :
-    p.role === "moder" ? "#f39c12" :
-    p.role === "helper" ? "#5dade2" : "#9a9a9a";
+  roleDiv.style.color = roleColor(p.role);
 }
-document.getElementById("mRights").textContent = p.banned ? "" : rightsText(p);
+let info = p.banned ? "" : rightsText(p);
+if (isMuted(p)) {
+  const left = p.mutedUntil - Date.now();
+  const until = new Date(p.mutedUntil).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  info += (info ? "\n" : "") + "🔇 Мут: осталось " + fmtDur(left) + " (до " + until + ")" +
+          (p.muteReason ? "\nПричина: " + p.muteReason : "");
+}
+document.getElementById("mRights").textContent = info;
 
 const adminDiv = document.getElementById("mAdmin");
 let html = "";
-if (hasRight("canTag") && !p.banned) {
+if (currentUser() && nick !== currentUser() && !p.banned) {
+  const safeNick = nick.replace(/'/g, "\\'");
+  html += '<button class="btn-msg" onclick="chatWith(\'' + safeNick + '\')">💬 Написать</button>';
+}
+if (!p.banned && hasRight("canTag")) {
   const safeNick = nick.replace(/'/g, "\\'");
   html +=
-    '<button class="action" style="width:100%;margin-top:12px;background:#9b59f6;"' +
+    '<button class="action" style="width:100%;margin-top:8px;background:#9b59f6;"' +
     ' onclick="adminChangeTag(\'' + safeNick + '\')">🏷️ Сменить тег и цвет</button>';
 }
-if (isAdmin() && p.role !== "admin") {
+if (hasRight("canVerify")) {
+  const safeNick = nick.replace(/'/g, "\\'");
+  html += p.verified
+    ? '<button class="btn-unverif" onclick="toggleVerify(\'' + safeNick + '\')">❌ Снять галочку</button>'
+    : '<button class="btn-verif" onclick="toggleVerify(\'' + safeNick + '\')">✔️ Поставить галочку</button>';
+}
+if (isCreator() && p.role !== "creator") {
   const safeNick = nick.replace(/'/g, "\\'");
   html +=
     '<button class="btn-role"' +
     ' onclick="openRolePicker(\'' + safeNick + '\')">🎭 Настроить роль</button>';
 }
-/* бан/разбан: право canBan, цель — не создатель и не сам себя */
-if (hasRight("canBan") && p.role !== "admin" && nick !== currentUser()) {
+if (isCreator() && nick !== currentUser()) {
+  const safeNick = nick.replace(/'/g, "\\'");
+  html += '<button class="btn-id" onclick="changeId(\'' + safeNick + '\')">🆔 Сменить ID</button>';
+}
+if (hasRight("canMute") && p.role !== "creator" && nick !== currentUser() && !p.banned) {
+  const safeNick = nick.replace(/'/g, "\\'");
+  html += isMuted(p)
+    ? '<button class="btn-unmute" onclick="unmuteUser(\'' + safeNick + '\')">📢 Размутить</button>'
+    : '<button class="btn-mute" onclick="muteUser(\'' + safeNick + '\')">🔇 Замутить</button>';
+}
+if (hasRight("canBan") && p.role !== "creator" && nick !== currentUser()) {
   const safeNick = nick.replace(/'/g, "\\'");
   html += p.banned
     ? '<button class="btn-unban" onclick="unbanUser(\'' + safeNick + '\')">✅ Разбанить</button>'
     : '<button class="btn-ban" onclick="banUser(\'' + safeNick + '\')">🔨 Забанить</button>';
+}
+if (hasRight("canDelete") && p.role !== "creator" && nick !== currentUser()) {
+  const safeNick = nick.replace(/'/g, "\\'");
+  html += '<button class="btn-del" onclick="deleteAccount(\'' + safeNick + '\')">🗑 Удалить аккаунт</button>';
 }
 adminDiv.innerHTML = html;
 document.getElementById("memberOverlay").classList.add("open");
@@ -727,7 +1347,8 @@ if (mode === "signup") {
 }
 
 const p = getProfile(login);
-p.role = isAdminSecret(login, pass) ? "admin" : "";
+p.role = isAdminSecret(login, pass) ? "creator" : "";
+if (!p.id) p.id = genId(getUsers());
 saveProfile(login, p);
 
 localStorage.setItem(LS_SESSION, login);
@@ -737,11 +1358,17 @@ if (p.banned) {
   msg.textContent = "🔨 Аккаунт заблокирован.";
   return;
 }
+if (isMuted(p)) {
+  msg.style.color = "#e67e22";
+  msg.textContent = "🔇 Вы в муте: осталось " + fmtDur(p.mutedUntil - Date.now()) + ".";
+  setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 1200);
+  return;
+}
 msg.style.color = isAdminSecret(login, pass) ? "#f1c40f" : "#7ee787";
 msg.textContent = isAdminSecret(login, pass)
   ? "👑 Вход как создатель!"
-  : (mode === "signup" ? "Аккаунт создан!" : "Вы вошли!");
-setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 700);
+  : (mode === "signup" ? "Аккаунт создан! Ваш ID: " + p.id : "Вы вошли!");
+setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 900);
 }
 
 function logout() {
@@ -754,7 +1381,9 @@ closeBellMenu();
 
 /* ---------- смена ника ---------- */
 function renameUser() {
-if (getProfile(currentUser()).banned) { alert("Заблокированные не могут подавать заявки."); return; }
+const me = getProfile(currentUser());
+if (me.banned) { alert("Заблокированные не могут подавать заявки."); return; }
+if (isMuted(me)) { alert("🔇 В муте заявку подать нельзя."); return; }
 const nick = prompt("Какой ник ты хочешь?\nЗаявка уйдёт на одобрение:", currentUser());
 if (!nick) return;
 nick = nick.trim();
@@ -768,6 +1397,20 @@ const reqs = getRenameReqs();
 const keep = reqs.filter(r => r.from !== old);
 keep.push({ from: old, to: nick, time: Date.now() });
 saveRenameReqs(keep);
+const keys = [];
+for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+keys.forEach(k => {
+  if (k.indexOf("site_chat_") === 0) {
+    const tail = k.slice("site_chat_".length).split("::");
+    const newKey = "site_chat_" + tail.map(x => x === old ? nick : x).sort().join("::");
+    if (newKey !== k) { localStorage.setItem(newKey, localStorage.getItem(k)); localStorage.removeItem(k); }
+  }
+  if (k.indexOf("site_seen_") === 0) {
+    const tail = k.slice("site_seen_".length).split("::");
+    const newKey = "site_seen_" + tail.map(x => x === old ? nick : x).join("::");
+    if (newKey !== k) { localStorage.setItem(newKey, localStorage.getItem(k)); localStorage.removeItem(k); }
+  }
+});
 refreshAll();
 alert("✅ Заявка отправлена.");
 }
@@ -820,7 +1463,7 @@ if (!hasRight("canApprove")) {
   const mine = reqs.filter(r => r.from === currentUser());
   list.innerHTML = mine.length
     ? '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + mine[0].from + ' → ' + mine[0].to + '</span> ждёт решения</div>'
-    : '<div id="bellEmpty">Заявки смотрит администрация 👑⚜🔱🛡🤝</div>';
+    : '<div id="bellEmpty">Заявки смотрит администрация 👑⚜🔱🎖🧰🛡🤝</div>';
   return;
 }
 if (!reqs.length) {
@@ -847,6 +1490,233 @@ document.getElementById("bellMenu").classList.toggle("open");
 function closeBellMenu() {
 document.getElementById("bellMenu").classList.remove("open");
 }
+
+/* ---------- ЛИЧНЫЕ ЧАТЫ ---------- */
+function dialogKey(a, b) {
+return "site_chat_" + [a, b].sort().join("::");
+}
+function getDialog(a, b) {
+try { return JSON.parse(localStorage.getItem(dialogKey(a, b)) || "[]"); } catch(e) { return []; }
+}
+function saveDialog(a, b, msgs) {
+localStorage.setItem(dialogKey(a, b), JSON.stringify(msgs.slice(-200)));
+}
+function seenKey(me) { return "site_seen_" + me; }
+function getSeen(me) {
+try { return JSON.parse(localStorage.getItem(seenKey(me)) || "{}"); } catch(e) { return {}; }
+}
+function setSeen(me, other, ts) {
+const s = getSeen(me);
+s[other] = ts;
+localStorage.setItem(seenKey(me), JSON.stringify(s));
+}
+function unreadCount(me, other) {
+const seen = getSeen(me)[other] || 0;
+return getDialog(me, other).filter(m => m.from === other && m.time > seen).length;
+}
+function unreadTotal() {
+const me = currentUser();
+if (!me) return 0;
+let total = 0;
+Object.keys(getUsers()).forEach(n => {
+  if (n !== me) total += unreadCount(me, n);
+});
+return total;
+}
+
+let activeDialog = null;
+
+function openChats() {
+closeProfileMenu();
+closeBellMenu();
+document.getElementById("memberOverlay").classList.remove("open");
+document.getElementById("membersOverlay").classList.remove("open");
+document.getElementById("chatsOverlay").classList.add("open");
+showChatsList();
+}
+function closeChats() {
+document.getElementById("chatsOverlay").classList.remove("open");
+activeDialog = null;
+refreshChatBadge();
+}
+document.getElementById("chatFab").onclick = openChats;
+
+function showChatsList() {
+activeDialog = null;
+document.getElementById("dialogView").classList.remove("open");
+document.getElementById("chatsList").style.display = "block";
+document.getElementById("newChatBtn").style.display = "inline-block";
+renderChatsList();
+}
+
+function renderChatsList() {
+const me = currentUser();
+const list = document.getElementById("chatsList");
+if (!me) {
+  list.innerHTML = '<div id="chatsEmpty">Войдите в аккаунт, чтобы видеть личные переписки 🔐</div>';
+  return;
+}
+const rows = [];
+Object.keys(getUsers()).forEach(n => {
+  if (n === me) return;
+  const msgs = getDialog(me, n);
+  if (!msgs.length) return;
+  const last = msgs[msgs.length - 1];
+  const unread = unreadCount(me, n);
+  rows.push({ nick: n, last: last, unread: unread });
+});
+if (!rows.length) {
+  list.innerHTML = '<div id="chatsEmpty">Переписок пока нет.<br>Нажми «✏️ Новый чат» и выбери участника 💬</div>';
+  return;
+}
+rows.sort((a, b) => b.last.time - a.last.time);
+list.innerHTML = "";
+rows.forEach(r => {
+  const p = getProfile(r.nick);
+  const role = ROLES[p.role] || ROLES[""];
+  const row = document.createElement("div");
+  row.className = "chat-row";
+  row.innerHTML =
+    '<div class="cava" style="background-color:' + p.color + '"></div>' +
+    '<div class="cinfo">' +
+      '<div class="crow1"><span class="cname">' + r.nick + (role.icon ? " " + role.icon : "") + '</span>' +
+      '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
+      '<div class="ctext">' + (r.last.from === me ? "Вы: " : "") +
+        r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '</div>' +
+    '</div>' +
+    (r.unread ? '<div class="cbadge">' + r.unread + '</div>' : '');
+  applyAvatar(row.querySelector(".cava"), p);
+  row.onclick = () => openDialog(r.nick);
+  list.appendChild(row);
+});
+}
+
+function showNewChatPicker() {
+const me = currentUser();
+if (!me) { alert("Сначала войдите в аккаунт."); return; }
+const users = getUsers();
+const others = Object.keys(users).filter(n => n !== me);
+if (!others.length) { alert("Другие участники ещё не зарегистрировались."); return; }
+const a = prompt("С кем начать чат? Впиши ник:\n" + others.slice(0, 15).join("\n"), "");
+if (a === null) return;
+const nick = a.trim();
+if (!users[nick]) { alert("Такого участника нет."); return; }
+openDialog(nick);
+}
+
+function openDialog(nick) {
+const me = currentUser();
+if (!me) { alert("Сначала войдите в аккаунт."); return; }
+activeDialog = nick;
+setSeen(me, nick, Date.now());
+document.getElementById("chatsList").style.display = "none";
+document.getElementById("newChatBtn").style.display = "none";
+document.getElementById("dialogView").classList.add("open");
+
+const p = getProfile(nick);
+const role = ROLES[p.role] || ROLES[""];
+const ava = document.getElementById("dialogAva");
+applyAvatar(ava, p);
+ava.style.backgroundColor = p.color;
+document.getElementById("dialogName").textContent = nick + (role.icon ? " " + role.icon : "");
+renderDialog();
+}
+
+function backToChats() {
+activeDialog = null;
+showChatsList();
+refreshChatBadge();
+}
+
+function renderDialog() {
+if (!activeDialog) return;
+const me = currentUser();
+const box = document.getElementById("dialogMsgs");
+const msgs = getDialog(me, activeDialog);
+box.innerHTML = "";
+if (!msgs.length) {
+  box.innerHTML = '<div id="dialogEmpty">Начните переписку первым! 👋</div>';
+} else {
+  msgs.forEach((m, i) => {
+    const row = document.createElement("div");
+    row.className = "msg" + (m.from === me ? " mine" : "");
+    const div = document.createElement("div");
+    div.innerHTML = '<div class="mbubble"><div class="mhead"><span class="mnick">' + m.from + '</span> · ' + fmtTime(m.time) + '</div>' +
+      m.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '</div>';
+    row.appendChild(div);
+    if (m.from === me || hasRight("canBan")) {
+      const del = document.createElement("button");
+      del.className = "mdel";
+      del.textContent = "🗑";
+      del.title = "Удалить сообщение";
+      del.onclick = () => deleteDialogMsg(i);
+      row.appendChild(del);
+    }
+    box.appendChild(row);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+const note = document.getElementById("dialogNote");
+const myP = getProfile(me);
+if (myP.banned) note.textContent = "🔨 Заблокированные не могут писать.";
+else if (isMuted(myP)) note.textContent = "🔇 Мут: писать можно через " + fmtDur(myP.mutedUntil - Date.now()) + ".";
+else note.textContent = "";
+}
+
+function sendDialog() {
+if (!activeDialog) return;
+const me = currentUser();
+if (!me) { alert("Сначала войдите в аккаунт."); return; }
+const myP = getProfile(me);
+if (myP.banned) { alert("🔨 Заблокированные не могут писать."); return; }
+if (isMuted(myP)) { alert("🔇 Вы в муте: писать можно через " + fmtDur(myP.mutedUntil - Date.now()) + "."); return; }
+const input = document.getElementById("dialogInput");
+const text = input.value.trim();
+if (!text) return;
+const msgs = getDialog(me, activeDialog);
+msgs.push({ from: me, text: text.slice(0, 300), time: Date.now() });
+saveDialog(me, activeDialog, msgs);
+setSeen(me, activeDialog, Date.now());
+input.value = "";
+renderDialog();
+refreshChatBadge();
+}
+
+function deleteDialogMsg(index) {
+if (!activeDialog) return;
+const me = currentUser();
+const msgs = getDialog(me, activeDialog);
+if (!msgs[index]) return;
+if (msgs[index].from !== me && !hasRight("canBan")) return;
+msgs.splice(index, 1);
+saveDialog(me, activeDialog, msgs);
+renderDialog();
+}
+
+function chatWith(nick) {
+document.getElementById("memberOverlay").classList.remove("open");
+document.getElementById("membersOverlay").classList.remove("open");
+openChats();
+openDialog(nick);
+}
+
+function refreshChatBadge() {
+const badge = document.getElementById("chatBadge");
+const n = unreadTotal();
+if (n > 0) {
+  badge.textContent = n;
+  badge.style.display = "flex";
+} else {
+  badge.style.display = "none";
+}
+}
+
+function fmtTime(ts) {
+return new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+/* ---------- лупа открывает участников ---------- */
+document.getElementById("searchBtn").onclick = openMembers;
 
 /* ---------- аватар ---------- */
 function toggleAvatarPicker() {
@@ -887,6 +1757,9 @@ COLORS.forEach(c => {
 document.getElementById("avatarBtn").onclick = () => {
 document.getElementById("profileMenu").classList.toggle("open");
 };
+document.getElementById("userBtn").onclick = () => {
+openAuth();
+};
 document.addEventListener("click", e => {
 const pm = document.getElementById("profileMenu");
 if (pm.classList.contains("open") && !pm.contains(e.target) &&
@@ -905,9 +1778,10 @@ function refreshAll() {
 const user = currentUser();
 const prof = user
   ? getProfile(user)
-  : { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false };
+  : { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "", verified: false, verifIcon: "" };
 const role = ROLES[prof.role] || ROLES[""];
 const banned = !!user && !!prof.banned;
+const muted = !!user && isMuted(prof);
 
 applyAvatar(document.getElementById("avatarBtn"), prof);
 document.getElementById("avatarBtn").style.backgroundColor = user ? prof.color : "#2a2a2a";
@@ -916,9 +1790,19 @@ applyAvatar(document.getElementById("menuAvatar"), prof);
 document.getElementById("menuAvatar").style.backgroundColor = prof.color;
 document.getElementById("menuNick").textContent = user || "Гость";
 document.getElementById("menuRoleIcon").textContent = user && role.icon ? " " + role.icon : "";
+document.getElementById("menuId").textContent = user ? "ID: " + (prof.id || "—") : "";
 
-/* красный баннер для забаненных */
 document.getElementById("banBanner").style.display = banned ? "block" : "none";
+
+const mb = document.getElementById("muteBanner");
+if (muted) {
+  const until = new Date(prof.mutedUntil).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  mb.textContent = "🔇 Вы в муте: осталось " + fmtDur(prof.mutedUntil - Date.now()) +
+    " (до " + until + ")" + (prof.muteReason ? ". Причина: " + prof.muteReason : "");
+  mb.style.display = "block";
+} else {
+  mb.style.display = "none";
+}
 
 const mt = document.getElementById("menuTag");
 if (user && prof.tag) {
@@ -929,12 +1813,16 @@ if (user && prof.tag) {
   mt.style.display = "none";
 }
 
-/* забаненным функции недоступны */
-document.getElementById("changeAvatarBtn").style.display = (user && !banned) ? "block" : "none";
+document.getElementById("changeAvatarBtn").style.display = (user && !banned && !muted) ? "block" : "none";
 document.getElementById("changeTagBtn").style.display =
-  (user && !banned && hasRight("canTag")) ? "block" : "none";
-document.getElementById("renameBtn").style.display = (user && !banned) ? "block" : "none";
+  (user && !banned && !muted && hasRight("canTag")) ? "block" : "none";
+document.getElementById("renameBtn").style.display = (user && !banned && !muted) ? "block" : "none";
 document.getElementById("menuLogout").style.display = user ? "block" : "none";
+
+document.getElementById("deleteAccBtn").style.display =
+  (user && !banned && !muted && user !== ADMIN_LOGIN) ? "block" : "none";
+document.getElementById("exportBtn").style.display = isCreator() ? "block" : "none";
+document.getElementById("importBtn").style.display = isCreator() ? "block" : "none";
 
 if (user) {
   document.getElementById("logoutBtn").style.display = "block";
@@ -949,8 +1837,24 @@ if (user) {
   document.querySelector("#authBox .sub").textContent = "Войдите или создайте аккаунт";
 }
 renderBell();
-renderMembers();
+if (document.getElementById("membersOverlay").classList.contains("open")) renderMembers();
+refreshChatBadge();
 }
+
+setInterval(() => {
+const u = currentUser();
+if (u) {
+  const p = getProfile(u);
+  if (isMuted(p)) refreshAll();
+}
+if (document.getElementById("chatsOverlay").classList.contains("open")) {
+  if (activeDialog) renderDialog();
+  else renderChatsList();
+} else {
+  refreshChatBadge();
+}
+}, 5000);
+
 refreshAll();
 </script>
 </body>
