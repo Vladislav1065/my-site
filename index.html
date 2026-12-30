@@ -3176,10 +3176,8 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
       let local = {};
       try { local = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) {}
       const merged = Object.assign({}, local, rec.users);
-      const mergedStr = JSON.stringify(merged);
-      if (localStorage.getItem(LS_USERS) !== mergedStr) {
-        localStorage.setItem(LS_USERS, mergedStr); applied = true;
-      }
+      localStorage.setItem(LS_USERS, JSON.stringify(merged));
+      applied = true;
     }
     if (rec.profiles) {
       for (const n in rec.profiles) {
@@ -3196,10 +3194,8 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
       let local = {};
       try { local = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) {}
       const merged = Object.assign({}, local, rec.groups);
-      const mergedStr = JSON.stringify(merged);
-      if (localStorage.getItem(LS_GROUPS) !== mergedStr) {
-        localStorage.setItem(LS_GROUPS, mergedStr); applied = true;
-      }
+      localStorage.setItem(LS_GROUPS, JSON.stringify(merged));
+      applied = true;
     }
     if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
       localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
@@ -3226,9 +3222,199 @@ if (typeof window[name] === "function") {
 }
 });
 })();
-cloudLoad(function () { try { mergeBase(); } catch (e) {} });
+/* ===== ПАТЧ-ФИНАЛ: могилки удалений + заявки в облаке ===== */
+function profParse(s) {
+try { return JSON.parse(s); } catch (e) { return null; }
+}
+function getDeleted() {
+try { return JSON.parse(localStorage.getItem("site_deleted") || "{}"); } catch (e) { return {}; }
+}
+function markDeleted(nick) {
+if (!nick) return;
+const d = getDeleted();
+d[nick] = Date.now();
+localStorage.setItem("site_deleted", JSON.stringify(d));
+}
+function unmarkDeleted(nick) {
+if (!nick) return;
+const d = getDeleted();
+if (d[nick]) { delete d[nick]; localStorage.setItem("site_deleted", JSON.stringify(d)); }
+}
+["deleteSelf", "deleteAccount", "approveReg"].forEach(function (name) {
+if (typeof window[name] !== "function") return;
+const f = window[name];
+window[name] = function () {
+const args = arguments;
+const reqNick = (name === "approveReg" && args[0] !== undefined) ? (getRegReqs()[args[0]] || {}).from : null;
+if (reqNick) unmarkDeleted(reqNick);
+const before = name === "deleteSelf" ? currentUser() : (name === "deleteAccount" ? args[0] : null);
+const r = f.apply(this, args);
+try {
+if (before) {
+  if (!getUsers()[before]) { markDeleted(before); cloudSave(); }
+  else unmarkDeleted(before);
+}
+} catch (e) {}
+return r;
+};
+});
 
-/* ===== АВТООБНОВЛЕНИЕ ИЗ ОБЛАКА (раз в минуту) ===== */
+function mergeRegLists(a, b) {
+const map = {};
+(a || []).concat(b || []).forEach(function (r) {
+if (!r || !r.from) return;
+const k = r.from.toLowerCase();
+const cur = map[k];
+if (!cur || (r.time || 0) > (cur.time || 0)) map[k] = r;
+});
+return Object.keys(map).map(function (k) { return map[k]; });
+}
+function mergeBase() {
+const users = getUsers();
+const del = getDeleted();
+let changed = false;
+Object.keys(BASE_USERS).forEach(n => {
+if (del[n]) return;
+if (!users[n]) { users[n] = BASE_USERS[n]; changed = true; }
+if (BASE_PROFILES[n]) {
+  let base = BASE_PROFILES[n];
+  if (typeof base === "string") {
+    try { base = JSON.parse(base); } catch(e) { base = null; }
+  }
+  if (base && typeof base === "object" && !Array.isArray(base)) {
+    const cur = getProfile(n);
+    const broken = typeof cur !== "object" || Array.isArray(cur) || !cur || !cur.id;
+    const needFix = broken || (!cur.tag && base.tag);
+    if (needFix) {
+      localStorage.setItem("site_profile_" + n, JSON.stringify(base));
+      changed = true;
+    }
+  }
+}
+});
+if (changed) saveUsers(users);
+}
+var _csT2 = null;
+function cloudSave() {
+if (!cloudReady()) return;
+clearTimeout(_csT2);
+_csT2 = setTimeout(function () {
+fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    const rec = d && d.record ? d.record : {};
+    const del = getDeleted();
+    const local = cloudCollect();
+    function filt(obj) {
+      const out = {};
+      Object.keys(obj || {}).forEach(function (n) { if (!del[n]) out[n] = obj[n]; });
+      return out;
+    }
+    const users = Object.assign({}, filt(rec.users), filt(local.users));
+    const groups = Object.assign({}, rec.groups || {}, local.groups || {});
+    const cloudP = filt(rec.profiles);
+    const locP = filt(local.profiles);
+    const names = {};
+    Object.keys(cloudP).forEach(function (n) { names[n] = 1; });
+    Object.keys(locP).forEach(function (n) { names[n] = 1; });
+    const profiles = {};
+    Object.keys(names).forEach(function (n) {
+      const a = profParse(locP[n]);
+      const b = profParse(cloudP[n]);
+      let pick;
+      if (!b) pick = locP[n];
+      else if (!a) pick = cloudP[n];
+      else pick = ((a._ts || 0) >= (b._ts || 0)) ? locP[n] : cloudP[n];
+      if (pick) profiles[n] = pick;
+    });
+    const lu = local.updates || [];
+    const cu = rec.updates || [];
+    const updates = lu.length >= cu.length ? lu : cu;
+    const regreqs = mergeRegLists(getRegReqs(), rec.regreqs || []);
+    return fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
+      body: JSON.stringify({ users: users, profiles: profiles, groups: groups, updates: updates, regreqs: regreqs, deleted: del })
+    });
+  }).catch(function () {});
+}, 800);
+}
+function cloudLoad(cb) {
+if (!cloudReady()) { if (cb) cb(); return; }
+fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
+.then(function (r) { return r.json(); })
+.then(function (d) {
+  const rec = d && d.record ? d.record : {};
+  let applied = false;
+  try {
+    if (rec.deleted && typeof rec.deleted === "object") {
+      const local = getDeleted();
+      let need = false;
+      Object.keys(rec.deleted).forEach(function (n) {
+        if (!local[n] || rec.deleted[n] > local[n]) { local[n] = rec.deleted[n]; need = true; }
+      });
+      if (need) { localStorage.setItem("site_deleted", JSON.stringify(local)); applied = true; }
+    }
+    const del = getDeleted();
+    if (rec.users && Object.keys(rec.users).length) {
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) {}
+      const merged = Object.assign({}, local, rec.users);
+      Object.keys(del).forEach(function (n) { delete merged[n]; });
+      const mergedStr = JSON.stringify(merged);
+      if (localStorage.getItem(LS_USERS) !== mergedStr) {
+        localStorage.setItem(LS_USERS, mergedStr); applied = true;
+      }
+    }
+    if (rec.profiles) {
+      for (const n in rec.profiles) {
+        if (del[n]) continue;
+        const key = "site_profile_" + n;
+        const a = profParse(localStorage.getItem(key));
+        const b = profParse(rec.profiles[n]);
+        let need = false;
+        if (!a && b) need = true;
+        else if (a && b && (b._ts || 0) > (a._ts || 0)) need = true;
+        if (need) { localStorage.setItem(key, rec.profiles[n]); applied = true; }
+      }
+    }
+    if (rec.groups && Object.keys(rec.groups).length) {
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) {}
+      const merged = Object.assign({}, local, rec.groups);
+      Object.keys(merged).forEach(function (id) {
+        const g = merged[id];
+        if (g && Array.isArray(g.members)) g.members = g.members.filter(function (m) { return !del[m]; });
+      });
+      const mergedStr = JSON.stringify(merged);
+      if (localStorage.getItem(LS_GROUPS) !== mergedStr) {
+        localStorage.setItem(LS_GROUPS, mergedStr); applied = true;
+      }
+    }
+    if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
+      localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
+    }
+    if (rec.regreqs && rec.regreqs.length) {
+      const merged = mergeRegLists(getRegReqs(), rec.regreqs);
+      const mergedStr = JSON.stringify(merged);
+      if (localStorage.getItem("site_regreqs") !== mergedStr) {
+        localStorage.setItem("site_regreqs", mergedStr); applied = true;
+      }
+    }
+  } catch (e) {}
+  if (cb) cb();
+  if (applied) location.reload();
+})
+.catch(function () { if (cb) cb(); });
+}
+["saveRegReqs"].forEach(function (name) {
+if (typeof window[name] === "function") {
+const f = window[name];
+window[name] = function () { const r = f.apply(this, arguments); cloudSave(); return r; };
+}
+});
+
+/* ===== АВТООБНОВЛЕНИЕ v2 (с заявками и могилками) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
 fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
@@ -3237,17 +3423,33 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
   const rec = d && d.record ? d.record : {};
   let changed = false;
   try {
+    if (rec.deleted && typeof rec.deleted === "object") {
+      const local = getDeleted();
+      let need = false;
+      Object.keys(rec.deleted).forEach(function (n) {
+        if (!local[n] || rec.deleted[n] > local[n]) { local[n] = rec.deleted[n]; need = true; }
+      });
+      if (need) localStorage.setItem("site_deleted", JSON.stringify(local));
+    }
+    const del = getDeleted();
     if (rec.users && JSON.stringify(rec.users) !== localStorage.getItem(LS_USERS)) {
-      localStorage.setItem(LS_USERS, JSON.stringify(rec.users)); changed = true;
+      const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_USERS) || "{}"), rec.users);
+      Object.keys(del).forEach(function (n) { delete merged[n]; });
+      localStorage.setItem(LS_USERS, JSON.stringify(merged)); changed = true;
     }
     if (rec.groups && JSON.stringify(rec.groups) !== localStorage.getItem(LS_GROUPS)) {
-      localStorage.setItem(LS_GROUPS, JSON.stringify(rec.groups)); changed = true;
+      const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"), rec.groups);
+      localStorage.setItem(LS_GROUPS, JSON.stringify(merged)); changed = true;
     }
-    if (rec.updates && JSON.stringify(rec.updates) !== localStorage.getItem("site_updates")) {
-      localStorage.setItem("site_updates", JSON.stringify(rec.updates)); changed = true;
+    if (rec.regreqs && rec.regreqs.length) {
+      const merged = mergeRegLists(getRegReqs(), rec.regreqs);
+      if (JSON.stringify(merged) !== localStorage.getItem("site_regreqs")) {
+        localStorage.setItem("site_regreqs", JSON.stringify(merged)); changed = true;
+      }
     }
     if (rec.profiles) {
       for (const n in rec.profiles) {
+        if (del[n]) continue;
         if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
           localStorage.setItem("site_profile_" + n, rec.profiles[n]); changed = true;
         }
@@ -3258,14 +3460,9 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
   try { mergeBase(); } catch (e) {}
   refreshAll();
   if (typeof renderChatsList === "function" && !activeView && document.getElementById("chatsOverlay").classList.contains("open")) renderChatsList();
-  ["renderUpdates", "renderUpdatesFeed", "renderNews", "renderFeed", "renderGroupMsgs"].forEach(function (fn) {
-    if (typeof window[fn] === "function") { try { window[fn](); } catch (e) {} }
-  });
 })
 .catch(function () {});
 }, 60000);
-
-refreshAll();
 applySiteLock();
 </script>
 </body>
