@@ -2982,19 +2982,20 @@ navigator.clipboard.writeText(code).then(() => {
 }).catch(() => prompt("Скопируй код базы вручную (Ctrl+C):", code));
 }
 
-mergeBase(); /* ===== ОБЛАЧНАЯ БАЗА (JSONBin) ===== */
+mergeBase();
+/* ===== ОБЛАЧНАЯ БАЗА (JSONBin) ===== */
 const CLOUD_KEY = "$2a$10$b11/i5NZCOvft.61nU9ewOjf1RxhrP2267xicWJ3XyA08vWRwGpTG";
 const CLOUD_BIN = "6b3480eb27a63f3294e22afa";
 function cloudReady() {
-return CLOUD_KEY && CLOUD_BIN && CLOUD_KEY.indexOf("$2a$10$b11/i5NZCOvft.61nU9ewOjf1RxhrP2267xicWJ3XyA08vWRwGpTG") === -1 && CLOUD_BIN.indexOf("6b3480eb27a63f3294e22afa") === -1;
+return !!CLOUD_KEY && !!CLOUD_BIN;
 }
 function cloudCollect() {
 const profiles = {};
 try {
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.indexOf("site_profile_") === 0) profiles[k.slice(13)] = localStorage.getItem(k);
-  }
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k && k.indexOf("site_profile_") === 0) profiles[k.slice(13)] = localStorage.getItem(k);
+}
 } catch (e) {}
 const obj = { profiles: profiles, updates: [] };
 try { obj.users = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) { obj.users = {}; }
@@ -3007,54 +3008,91 @@ function cloudSave() {
 if (!cloudReady()) return;
 clearTimeout(_cloudSaveT);
 _cloudSaveT = setTimeout(function () {
-  try {
-    fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
-      body: JSON.stringify(cloudCollect())
-    }).catch(function () {});
-  } catch (e) {}
+try {
+  fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
+    body: JSON.stringify(cloudCollect())
+  }).catch(function () {});
+} catch (e) {}
 }, 800);
 }
 function cloudLoad(cb) {
 if (!cloudReady()) { if (cb) cb(); return; }
 fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
-  .then(function (r) { return r.json(); })
-  .then(function (d) {
-    const rec = d && d.record ? d.record : {};
-    let applied = false;
-    try {
-      if (rec.users && Object.keys(rec.users).length && localStorage.getItem(LS_USERS) !== JSON.stringify(rec.users)) {
-        localStorage.setItem(LS_USERS, JSON.stringify(rec.users)); applied = true;
-      }
-      if (rec.profiles) {
-        for (const n in rec.profiles) {
-          if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
-            localStorage.setItem("site_profile_" + n, rec.profiles[n]); applied = true;
-          }
+.then(function (r) { return r.json(); })
+.then(function (d) {
+  const rec = d && d.record ? d.record : {};
+  let applied = false;
+  try {
+    if (rec.users && Object.keys(rec.users).length && localStorage.getItem(LS_USERS) !== JSON.stringify(rec.users)) {
+      localStorage.setItem(LS_USERS, JSON.stringify(rec.users)); applied = true;
+    }
+    if (rec.profiles) {
+      for (const n in rec.profiles) {
+        if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
+          localStorage.setItem("site_profile_" + n, rec.profiles[n]); applied = true;
         }
       }
-      if (rec.groups && Object.keys(rec.groups).length && localStorage.getItem(LS_GROUPS) !== JSON.stringify(rec.groups)) {
-        localStorage.setItem(LS_GROUPS, JSON.stringify(rec.groups)); applied = true;
-      }
-      if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
-        localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
-      }
-    } catch (e) {}
-    if (cb) cb();
-    if (applied) location.reload();
-  })
-  .catch(function () { if (cb) cb(); });
+    }
+    if (rec.groups && Object.keys(rec.groups).length && localStorage.getItem(LS_GROUPS) !== JSON.stringify(rec.groups)) {
+      localStorage.setItem(LS_GROUPS, JSON.stringify(rec.groups)); applied = true;
+    }
+    if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
+      localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
+    }
+  } catch (e) {}
+  if (cb) cb();
+  if (applied) location.reload();
+})
+.catch(function () { if (cb) cb(); });
 }
 (function () {
 ["saveUsers", "saveProfile", "saveGroupsDB", "saveUpdatesDB", "saveGroupMsgs"].forEach(function (name) {
-  if (typeof window[name] === "function") {
-    const f = window[name];
-    window[name] = function () { const r = f.apply(this, arguments); cloudSave(); return r; };
-  }
+if (typeof window[name] === "function") {
+  const f = window[name];
+  window[name] = function () { const r = f.apply(this, arguments); cloudSave(); return r; };
+}
 });
 })();
 cloudLoad(function () { try { mergeBase(); } catch (e) {} });
+
+/* ===== АВТООБНОВЛЕНИЕ ИЗ ОБЛАКА (раз в минуту) ===== */
+setInterval(function () {
+if (!cloudReady()) return;
+fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
+.then(function (r) { return r.json(); })
+.then(function (d) {
+  const rec = d && d.record ? d.record : {};
+  let changed = false;
+  try {
+    if (rec.users && JSON.stringify(rec.users) !== localStorage.getItem(LS_USERS)) {
+      localStorage.setItem(LS_USERS, JSON.stringify(rec.users)); changed = true;
+    }
+    if (rec.groups && JSON.stringify(rec.groups) !== localStorage.getItem(LS_GROUPS)) {
+      localStorage.setItem(LS_GROUPS, JSON.stringify(rec.groups)); changed = true;
+    }
+    if (rec.updates && JSON.stringify(rec.updates) !== localStorage.getItem("site_updates")) {
+      localStorage.setItem("site_updates", JSON.stringify(rec.updates)); changed = true;
+    }
+    if (rec.profiles) {
+      for (const n in rec.profiles) {
+        if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
+          localStorage.setItem("site_profile_" + n, rec.profiles[n]); changed = true;
+        }
+      }
+    }
+  } catch (e) {}
+  if (!changed) return;
+  try { mergeBase(); } catch (e) {}
+  refreshAll();
+  if (typeof renderChatsList === "function" && !activeView && document.getElementById("chatsOverlay").classList.contains("open")) renderChatsList();
+  ["renderUpdates", "renderUpdatesFeed", "renderNews", "renderFeed", "renderGroupMsgs"].forEach(function (fn) {
+    if (typeof window[fn] === "function") { try { window[fn](); } catch (e) {} }
+  });
+})
+.catch(function () {});
+}, 60000);
 
 refreshAll();
 applySiteLock();
