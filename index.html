@@ -649,7 +649,6 @@ button.action:hover { background: #3a78e0; }
 <h1>My Side</h1>
 <p>Привет! Это моя страница.</p>
 <button class="action" onclick="openAuth()">Личный кабинет</button>
-<div id="eventsBlock"></div>
 </main>
 
 <button id="chatFab" title="Чаты">💬<span id="chatBadge"></span></button>
@@ -768,11 +767,12 @@ button.action:hover { background: #3a78e0; }
 /* НАСТРОЙКИ АДМИНА */
 const ADMIN_LOGIN = "Vladislav";      // твой ник создателя
 const ADMIN_PASSWORD = "1029384756";  // секретный пароль (поменяй!)
-const SITE_LOCK = {"mode":"maintenance","msg":"Технические работы, скоро вернёмся!"};
-// null — сайт открыт для всех
-// {"mode":"maintenance"} — технические работы
-// {"mode":"locked"} — сайт заблокирован
 
+/* БЛОКИРОВКА САЙТА: null = сайт открыт;
+   {"mode":"maintenance"} = технические работы;
+   {"mode":"locked"} = сайт заблокирован.
+   Меняется кнопками в правом нижнем углу (только у создателя). */
+const SITE_LOCK = null;
 
 const BASE_USERS = {
   "Vladislav": "7a3180ba33c911df44691db25e5e2c83c5cb0a8d16655291345b8accbddf863d",
@@ -781,9 +781,9 @@ const BASE_USERS = {
 };
 
 const BASE_PROFILES = {
-  "Tester_01": "{\"emoji\":\"👤\",\"color\":\"#2a2a2a\",\"tag\":\"Тех.администратор\",\"role\":\"\",\"tagColor\":\"#e74c3c\",\"id\":\"000001\",\"verified\":true,\"verifIcon\":\"✔\"}",
+  "Tester_01": "{\"emoji\":\"👤\",\"color\":\"#2a2a2a\",\"tag\":\"Тех.администратор\",\"role\":\"techadmin\",\"tagColor\":\"#e74c3c\",\"id\":\"000001\",\"verified\":true,\"verifIcon\":\"✔\"}",
   "Vladislav": "{\"emoji\":\"👤\",\"color\":\"#2a2a2a\",\"tag\":\"Создатель\",\"role\":\"creator\",\"avatarImg\":\"data:image/jpeg;base64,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\",\"id\":\"803943\",\"verified\":true,\"verifIcon\":\"✔\"}",
-  "Timur_Bomsara": "{\"emoji\":\"👤\",\"color\":\"#2a2a2a\",\"tag\":\"Руководство\",\"role\":\"leader\",\"tagColor\":\"#e67e22\",\"id\":\"...\",\"verified\":true}"
+  "Timur_Bomsara": "{\"emoji\":\"👤\",\"color\":\"#2a2a2a\",\"tag\":\"\",\"tagColor\":\"\",\"role\":\"\",\"avatarImg\":\"\",\"banned\":false,\"mutedUntil\":0,\"muteReason\":\"\",\"id\":\"490113\",\"verified\":false,\"verifIcon\":\"\"}"
 };
 
 const LS_USERS = "site_users";
@@ -812,16 +812,6 @@ const ROLES = {
 "gltester":   { title: "Гл.тестер",             canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  },
 "creator":    { title: "Создатель",             canTag: true,  canApprove: true,  canMute: true,  canBan: true,  canVerify: true,  canDelete: true,  canId: true  }
 };
-
-const BASE_EVENTS = [
-  {
-    "id": 1798598151637,
-    "date": "2026-12-30",
-    "text": "Сейчас могут быть блокировки со стороны сайта. Мы стараемся починить"
-  }
-];
-/* [] — список событий сайта (добавляется через сайт создателем) */
-
 const ROLE_LIST = ["", "helper", "moder", "admin", "techadmin", "rukovodstvo", "mltester", "tester", "sttester", "gltester"];
 
 function mergeBase() {
@@ -891,13 +881,15 @@ function saveBot(me, b) { localStorage.setItem("site_bot_" + me, JSON.stringify(
 function createBot(me) {
 const b = {
   enabled: true,
-  name: "Мой бот",
+  name: isCreator() ? "🤖 Бот создателя" : "Мой бот",
   avaEmoji: "🤖",
   avaImg: "",
   avaColor: "#2b2b3d",
   rules: [],
   defaultReply: "🤖 Я пока не знаю, что ответить. Настрой меня через ⚙ в шапке чата!",
-  greeting: "Привет! Я твой личный бот 🤖\nВ личке отвечаю по правилам, а в беседах выполняю команды: /help"
+  greeting: isCreator()
+    ? "🤖 Я бот создателя с правами администратора.\n\nКоманды:\n/help — список команд\n/list — все участники со статусами\n/info Ник — карточка участника\n/mute Ник 2ч причина — выдать мут\n/unmute Ник — снять мут\n/ban Ник причина — заблокировать\n/unban Ник — разблокировать\n/delete Ник УДАЛИТЬ — удалить аккаунт\n/tag Ник текст #цвет — выдать тег\n\nПример: /mute Timur_Bomsara 2ч спам"
+    : "Привет! Я твой личный бот 🤖\nВ личке отвечаю по правилам, а в беседах выполняю команды: /help"
 };
 saveBot(me, b);
 const msgs = getDialog(me, botKeyOf(me));
@@ -914,9 +906,115 @@ return {
   banned: false, mutedUntil: 0, muteReason: "", id: "", verified: true, verifIcon: "✔"
 };
 }
+function botAdminReply(me, text) {
+if (!isCreator()) return null;
+const t = text.trim();
+if (t.charAt(0) !== "/") return null;
+const parts = t.split(/\s+/);
+const cmd = (parts[0] || "").toLowerCase();
+const rest = parts.slice(1);
+const users = getUsers();
+const help =
+  "\U0001F916 Команды бота создателя:\n" +
+  "/list — все участники со статусами\n" +
+  "/info Ник — карточка участника\n" +
+  "/mute Ник 30 причина — выдать мут (30, 2ч, 5д, 2н, 3м, 1г)\n" +
+  "/unmute Ник — снять мут\n" +
+  "/ban Ник причина — заблокировать\n" +
+  "/unban Ник — разблокировать\n" +
+  "/delete Ник УДАЛИТЬ — удалить аккаунт\n" +
+  "/tag Ник текст #цвет — выдать тег\n\n" +
+  "Пример: /mute Timur_Bomsara 2ч спам";
+if (cmd === "/help") return help;
+if (cmd === "/list") {
+  const rows = Object.keys(users).map(n => {
+    const p = getProfile(n);
+    let st = "✅";
+    if (p.banned) st = "⛔";
+    else if (p.mutedUntil && p.mutedUntil > Date.now()) st = "🔇";
+    const role = ROLES[p.role] ? ROLES[p.role].title : "Без роли";
+    return st + " " + n + " — " + role + (p.id ? " · ID " + p.id : "") + (p.tag ? " · 🏷 " + p.tag : "");
+  });
+  return "📋 Участники (" + rows.length + "):\n" + rows.join("\n");
+}
+if (!rest.length) return "Нужен аргумент после команды. Список команд — /help";
+const nick = rest[0];
+if (!users[nick]) return "Участника «" + nick + "» нет на сайте. Проверь ник: /list";
+const p = getProfile(nick);
+if (p.role === "creator") return "⛔ С создателем нельзя делать ничего :)";
+if (nick === me) return "⛔ Себя нельзя мутить, банить и удалять.";
+if (cmd === "/info") {
+  const role = ROLES[p.role] ? ROLES[p.role].title : "Без роли";
+  return "👤 " + nick +
+    "\nID: " + (p.id || "—") +
+    "\nРоль: " + role +
+    "\nТег: " + (p.tag ? p.tag + " (" + p.tagColor + ")" : "нет") +
+    "\nГалочка: " + (p.verified ? "есть " + verifIcon(p) : "нет") +
+    "\nМут: " + (p.mutedUntil && p.mutedUntil > Date.now()
+      ? "до " + new Date(p.mutedUntil).toLocaleString("ru-RU") + (p.muteReason ? " — " + p.muteReason : "")
+      : "нет") +
+    "\nБан: " + (p.banned ? "да — " + (p.banReason || "без причины") : "нет");
+}
+if (cmd === "/mute") {
+  const dur = rest[1] || "";
+  const ms = parseMuteDuration(dur);
+  if (ms === null) return "Не понял длительность. Примеры: 30, 2ч, 5д, 2н, 3м, 1г\nПример: /mute Timur_Bomsara 2ч спам";
+  const reason = rest.slice(2).join(" ");
+  applySiteMute(nick, ms, reason);
+  refreshAll();
+  return "🔇 " + nick + " замучен на " + dur + (reason ? ". Причина: " + reason : ".") + "\nСнять: /unmute " + nick;
+}
+if (cmd === "/unmute") {
+  removeSiteMute(nick);
+  refreshAll();
+  return "🔊 Мут с " + nick + " снят.";
+}
+if (cmd === "/ban") {
+  const reason = rest.slice(1).join(" ");
+  p.banned = true;
+  p.banReason = (reason || "").slice(0, 60);
+  saveProfile(nick, p);
+  refreshAll();
+  return "⛔ " + nick + " заблокирован" + (reason ? ". Причина: " + reason : ".") + "\nРазбанить: /unban " + nick;
+}
+if (cmd === "/unban") {
+  p.banned = false;
+  p.banReason = "";
+  saveProfile(nick, p);
+  refreshAll();
+  return "✅ " + nick + " разблокирован.";
+}
+if (cmd === "/delete") {
+  if ((rest[1] || "").trim().toUpperCase() !== "УДАЛИТЬ")
+    return "⚠ Удаление необратимо! Подтверди словом УДАЛИТЬ:\n/delete " + nick + " УДАЛИТЬ";
+  delete users[nick];
+  saveUsers(users);
+  localStorage.removeItem("site_profile_" + nick);
+  saveRenameReqs(getRenameReqs().filter(r => r.from !== nick));
+  refreshAll();
+  return "🗑 Аккаунт " + nick + " удалён безвозвратно.";
+}
+if (cmd === "/tag") {
+  const txt = rest.slice(1).join(" ").trim();
+  if (!txt) return "Пример: /tag Timur_Bomsara Руководство #e67e22";
+  const m = txt.match(/#([0-9a-fA-F]{3,6})\s*$/);
+  let color = "#e67e22";
+  let tagText = txt;
+  if (m) { color = "#" + m[1].toLowerCase(); tagText = txt.slice(0, m.index).trim(); }
+  if (!tagText) return "Тег пустой. Пример: /tag Timur_Bomsara Руководство #e67e22";
+  p.tag = tagText.slice(0, TAG_MAX || 20);
+  p.tagColor = color;
+  saveProfile(nick, p);
+  refreshAll();
+  return "🏷 Тег «" + p.tag + "» выдан " + nick + ". Цвет: " + color;
+}
+return "Неизвестная команда. Список — /help";
+}
 function botReply(me, text) {
 const b = getBot(me);
 if (!b || !b.enabled) return null;
+const admin = botAdminReply(me, text);
+if (admin !== null) return admin;
 const low = text.toLowerCase();
 for (const r of (b.rules || [])) {
   if (r.q && low.indexOf(r.q.toLowerCase()) !== -1) return r.a;
@@ -1526,6 +1624,7 @@ msg.style.color = isAdminSecret(login, pass) ? "#f1c40f" : "#7ee787";
 msg.textContent = isAdminSecret(login, pass)
   ? "👑 Вход как создатель!"
   : (mode === "signup" ? "Аккаунт создан! Ваш ID: " + p.id : "Вы вошли!");
+if (SITE_LOCK) applySiteLock();
 if (mode === "signup") setTimeout(() => promptBaseUpdate(), 1200);
 setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 900);
 }
@@ -1728,7 +1827,7 @@ return total;
 let activeView = null;
 
 function sysWelcome(login, id) {
-return "Добрый день, " + login + "! 👋\n\nВы создали аккаунт в My Side. Ваш ID: " + id + ".\n\n💬 Внизу кнопка «Чаты» — личные чаты, группы 👥, каналы 📢 и личный бот 🤖.\nРад, что вы с нами!";
+return "Добрый день, " + login + "! 👋\n\nВы создали аккаунт в My Side. Ваш ID: " + id + ".\n\n💬 Внизу кнопка «Чаты» — личные чаты, группы 👥 и каналы 📢.\nРад, что вы с нами!";
 }
 function ensureSysWelcome() {
 const me = currentUser();
@@ -1776,12 +1875,15 @@ const sysMsgs = getDialog(me, SYS_NICK);
 const sysLast = sysMsgs.length ? sysMsgs[sysMsgs.length - 1]
   : { from: SYS_NICK, text: "Добрый день! 👋 Добро пожаловать в My Side.", time: Date.now() };
 rows.push({ kind: "personal", nick: SYS_NICK, last: sysLast, unread: unreadCount(me, SYS_NICK) });
-const bot = getBot(me);
-const botKey = botKeyOf(me);
+let bot = null, botKey = null;
+if (isCreator()) {
+bot = getBot(me);
+botKey = botKeyOf(me);
 const botMsgs = getDialog(me, botKey);
 const botLast = botMsgs.length ? botMsgs[botMsgs.length - 1]
-  : { from: botKey, text: "🤖 Бот ещё не создан. «✏️ Новый чат» → «Мой бот»", time: Date.now() };
+  : { from: botKey, text: "🤖 Бот создателя. Команды — /help в чате бота", time: Date.now() };
 rows.push({ kind: "bot", last: botLast, unread: unreadCount(me, botKey) });
+}
 Object.keys(getUsers()).forEach(n => {
   if (n === me) return;
   const msgs = getDialog(me, n);
@@ -1858,7 +1960,7 @@ const a = prompt(
   "1 — 💬 Личный чат (написать участнику)\n" +
   "2 — 👥 Создать группу\n" +
   "3 — 📢 Создать канал\n" +
-  "4 — 🤖 Мой личный бот\n\n" +
+  (isCreator() ? "4 — 🤖 Бот создателя\n\n" : "\n") +
   "Впиши цифру:",
   "1"
 );
@@ -2332,6 +2434,7 @@ reply("❓ Неизвестная команда. Напиши /help");
 function openBotChat() {
 const me = currentUser();
 if (!me) { alert("Сначала войдите в аккаунт."); return; }
+if (!isCreator()) { alert("🤖 Бот доступен только создателю сайта."); return; }
 if (!getBot(me)) createBot(me);
 activeView = { type: "bot" };
 setSeen(me, botKeyOf(me), Date.now());
@@ -2356,6 +2459,7 @@ document.getElementById("dialogAddBtn").style.display = "none";
 }
 function openBotSettings() {
 const me = currentUser();
+if (!isCreator()) { alert("🤖 Бот доступен только создателю сайта."); return; }
 if (!me) return;
 let b = getBot(me);
 if (!b) { b = createBot(me); openBotChat(); return; }
@@ -2615,7 +2719,7 @@ if (activeView.type === "group") {
     }
   } else if (nick === SYS_NICK) {
     msgs.push({ from: SYS_NICK, time: Date.now(),
-      text: "Я — официальный сервис-аккаунт My Side ✔\n\nПодсказки:\n✏️ Новый чат → личный чат, группа 👥, канал 📢 или бот 🤖\n🔍 Список участников — найти людей\n\nПроблемы? Пиши создателю напрямую." });
+      text: "Я — официальный сервис-аккаунт My Side ✔\n\nПодсказки:\n✏️ Новый чат → личный чат, группа 👥 или канал 📢\n🔍 Список участников — найти людей\n\nПроблемы? Пиши создателю напрямую." });
     saveDialog(me, nick, msgs);
   }
 }
@@ -2670,33 +2774,21 @@ return new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", ho
 document.getElementById("searchBtn").onclick = openMembers;
 
 /* код базы */
-function buildBaseCode() {
+function copyBaseCode() {
+if (!isCreator()) return;
 const users = getUsers();
 const profiles = {};
 for (let i = 0; i < localStorage.length; i++) {
   const k = localStorage.key(i);
   if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
 }
-return "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
-  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";\n\n" +
-  "const BASE_EVENTS = " + JSON.stringify(getEvents(), null, 2) + ";";
-}
-function copyBaseCode() {
-if (!isCreator()) return;
-const code = buildBaseCode();
+const code =
+  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
+  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
 navigator.clipboard.writeText(code).then(() => {
-  alert("📋 Код базы скопирован!\n\nОткрой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS», «const BASE_PROFILES» и «const BASE_EVENTS» и замени их на скопированный код. Затем «Зафиксировать изменения».");
+  alert("📋 Код базы скопирован!\n\nОткрой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS» и «const BASE_PROFILES» и замени их на скопированный код. Затем «Зафиксировать изменения».");
 }).catch(() => {
   prompt("Скопируй этот код вручную (Ctrl+C):", code);
-});
-}
-function promptBaseUpdate() {
-if (!isCreator()) return;
-const code = buildBaseCode();
-navigator.clipboard.writeText(code).then(() => {
-  alert("🎉 Новый аккаунт создан!\n\nКод базы со всеми участниками скопирован.\nОсталось: GitHub → index.html → ✏️ → замени BASE_USERS, BASE_PROFILES и BASE_EVENTS → «Зафиксировать изменения». Через минуту аккаунт появится у всех.");
-}).catch(() => {
-  prompt("Скопируй этот код вручную (Ctrl+C) и вставь в GitHub вместо BASE_USERS, BASE_PROFILES и BASE_EVENTS:", code);
 });
 }
 
@@ -2775,7 +2867,6 @@ if (muted) {
   mb.textContent = "🔇 Вы в муте: осталось " + fmtDur(prof.mutedUntil - Date.now()) +
     " (до " + until + ")" + (prof.muteReason ? ". Причина: " + prof.muteReason : "");
   mb.style.display = "block";
-if (typeof renderEvents === "function") renderEvents();
 } else {
   mb.style.display = "none";
 }
@@ -2826,50 +2917,40 @@ if (document.getElementById("chatsOverlay").classList.contains("open")) {
 }
 }, 5000);
 
-mergeBase();
-refreshAll();
-
-/* === БЛОКИРОВКА САЙТА === */
-(function applySiteLock() {
-if (!SITE_LOCK) return;
-if (typeof isCreator === "function" && isCreator()) return;
-document.body.style.display = "none";
-const ov = document.createElement("div");
-ov.style.cssText = "position:fixed;inset:0;z-index:99999;background:#0d1117;color:#e6edf3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
+/* === БЛОКИРОВКА САЙТА: экран и панель создателя === */
+function applySiteLock() {
+const ov = document.getElementById("siteLockOverlay");
+if (!SITE_LOCK || isCreator()) { if (ov) ov.remove(); return; }
+if (ov) { return; }
 const maint = SITE_LOCK.mode === "maintenance";
-ov.innerHTML =
-  '<div style="font-size:72px">' + (maint ? "🚧" : "⛔") + '</div>' +
+const el = document.createElement("div");
+el.id = "siteLockOverlay";
+el.style.cssText = "position:fixed;inset:0;z-index:9000;background:#0d1117;color:#e6edf3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center";
+el.innerHTML =
+  '<div style="font-size:72px">' + (maint ? "\u{1F6A7}" : "\u26D4") + '</div>' +
   '<h2 style="margin:0">' + (maint ? "Технические работы" : "Сайт заблокирован") + '</h2>' +
   '<p style="opacity:.85;max-width:440px">' + (SITE_LOCK.msg || (maint ? "Мы ненадолго отключили сайт. Совсем скоро всё заработает!" : "Доступ к сайту ограничен создателем.")) + '</p>' +
-  '<button onclick="creatorLockLogin()" style="padding:10px 16px;border:none;border-radius:10px;font-weight:700;cursor:pointer;color:#fff;background:#2980b9">👤 Вход для создателя</button>';
-document.documentElement.appendChild(ov);
-window.__lockOverlay = ov;
-})();
-function creatorLockLogin() {
-if (window.__lockOverlay) window.__lockOverlay.remove();
-document.body.style.display = "";
-const u = prompt("Логин создателя:", "");
-if (!u) { location.reload(); return; }
-const p = prompt("Пароль:", "");
-if (!p) { location.reload(); return; }
-if (BASE_USERS[u] && BASE_USERS[u] === p) {
-  localStorage.setItem(LS_SESSION, u);
-  location.reload();
-} else { alert("Неверный логин или пароль"); location.reload(); }
+  '<button onclick="lockLogin()" style="margin-top:10px;padding:10px 18px;border:none;border-radius:10px;background:#4f8cff;color:#fff;font-weight:700;cursor:pointer">\u{1F464} Вход для создателя</button>';
+document.body.appendChild(el);
 }
-
-/* === ПАНЕЛЬ СОЗДАТЕЛЯ: БЛОКИРОВКА === */
+function lockLogin() {
+const o = document.getElementById("overlay");
+if (o) o.style.zIndex = "99999";
+openAuth();
+switchTab("login");
+}
 function copyLockCode(mode) {
 let msg = "";
 if (mode) msg = prompt("Текст сообщения на экране (Enter — оставить стандартный):", mode === "maintenance" ? "Технические работы, скоро вернёмся!" : "") || "";
 const code = "const SITE_LOCK = " + (mode ? JSON.stringify(msg ? { mode: mode, msg: msg } : { mode: mode }) : "null") + ";";
 navigator.clipboard.writeText(code).then(() => {
-  alert("📋 Код скопирован!\n\nGitHub → index.html → ✏️ → найди строку const SITE_LOCK → замени её на скопированную → «Зафиксировать изменения». Через минуту изменение увидят все.");
+  alert("📋 Код скопирован!\n\nGitHub → index.html → карандаш ✏️ → найди строку const SITE_LOCK → замени её на скопированную → «Зафиксировать изменения». Через минуту сайт обновится для всех.");
 }).catch(() => prompt("Скопируй код вручную (Ctrl+C):", code));
 }
 (function addLockPanel() {
 if (typeof isCreator !== "function" || !isCreator()) return;
 const p = document.createElement("div");
+p.id = "lockPanel";
 p.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:99998;display:flex;flex-direction:column;gap:6px";
 const mk = (txt, bg, fn) => {
   const b = document.createElement("button");
@@ -2878,85 +2959,32 @@ const mk = (txt, bg, fn) => {
   b.onclick = fn;
   p.appendChild(b);
 };
-mk("🚧 Техработы", "#e67e22", () => copyLockCode("maintenance"));
-mk("⛔ Заблокировать", "#e74c3c", () => copyLockCode("locked"));
-mk("✅ Открыть сайт", "#27ae60", () => copyLockCode(null));
+mk("\u{1F6A7} Техработы", "#e67e22", () => copyLockCode("maintenance"));
+mk("\u26D4 Заблокировать", "#e74c3c", () => copyLockCode("locked"));
+mk("\u2705 Открыть сайт", "#27ae60", () => copyLockCode(null));
 document.body.appendChild(p);
 })();
+/* === АВТОКОПИРОВАНИЕ КОДА БАЗЫ ПОСЛЕ РЕГИСТРАЦИИ === */
+function buildBaseCode() {
+const users = getUsers();
+const profiles = {};
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
+}
+return "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\nconst BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
+}
+function promptBaseUpdate() {
+if (!isCreator()) return;
+const code = buildBaseCode();
+navigator.clipboard.writeText(code).then(() => {
+  alert("🎉 Новый аккаунт создан!\n\nКод базы скопирован в буфер.\nВставь его на GitHub (index.html → ✏️ → замени блоки BASE_USERS и BASE_PROFILES) → «Зафиксировать изменения». Через минуту аккаунт появится на всех устройствах.");
+}).catch(() => prompt("Скопируй код базы вручную (Ctrl+C):", code));
+}
 
-/* === СОБЫТИЯ === */
-const EVENTS_MONTH_MS = 31 * 24 * 60 * 60 * 1000;
-const LS_EVENTS = "site_events";
-const LS_EVENTS_DELETED = "site_events_deleted";
-function escHtml(s) {
-return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-function getEvents() {
-let base = [];
-try { base = JSON.parse(JSON.stringify(BASE_EVENTS)) || []; } catch (e) { base = []; }
-if (!Array.isArray(base)) base = [];
-let local = [];
-try { local = JSON.parse(localStorage.getItem(LS_EVENTS) || "[]"); } catch (e) { local = []; }
-if (!Array.isArray(local)) local = [];
-let deleted = [];
-try { deleted = JSON.parse(localStorage.getItem(LS_EVENTS_DELETED) || "[]"); } catch (e) { deleted = []; }
-if (!Array.isArray(deleted)) deleted = [];
-const byId = {};
-base.forEach(ev => { if (ev && ev.id != null) byId[ev.id] = ev; });
-local.forEach(ev => { if (ev && ev.id != null) byId[ev.id] = ev; });
-return Object.keys(byId).map(k => byId[k]).filter(ev => deleted.indexOf(ev.id) === -1);
-}
-function addEvent() {
-if (!isCreator()) return;
-const text = prompt("Текст события (например: «Открылся новый чат»):", "");
-if (!text || !text.trim()) return;
-const list = getEvents();
-list.push({ id: Date.now(), date: new Date().toISOString().slice(0, 10), text: text.trim() });
-localStorage.setItem(LS_EVENTS, JSON.stringify(list));
-renderEvents();
-promptBaseUpdate();
-}
-function removeEvent(id) {
-if (!isCreator()) return;
-if (!confirm("Убрать это событие?")) return;
-let local = [];
-try { local = JSON.parse(localStorage.getItem(LS_EVENTS) || "[]"); } catch (e) { local = []; }
-local = local.filter(ev => ev.id !== id);
-localStorage.setItem(LS_EVENTS, JSON.stringify(local));
-let deleted = [];
-try { deleted = JSON.parse(localStorage.getItem(LS_EVENTS_DELETED) || "[]"); } catch (e) { deleted = []; }
-if (deleted.indexOf(id) === -1) { deleted.push(id); localStorage.setItem(LS_EVENTS_DELETED, JSON.stringify(deleted)); }
-renderEvents();
-promptBaseUpdate();
-}
-function renderEvents() {
-const box = document.getElementById("eventsBlock");
-if (!box) return;
-const now = Date.now();
-const list = getEvents().filter(ev => {
-  const t = Date.parse((ev.date || "") + "T00:00:00");
-  return !isNaN(t) && (now - t) <= EVENTS_MONTH_MS;
-}).sort((a, b) => b.id - a.id);
-const creator = isCreator();
-let html = '<div style="background:rgba(255,255,255,0.06);border-radius:14px;padding:14px 16px;margin-top:12px;text-align:left">';
-html += '<div style="font-weight:700;margin-bottom:8px">📅 События за месяц</div>';
-if (creator) html += '<button class="action" onclick="addEvent()" style="margin-bottom:8px">＋ Добавить событие</button>';
-if (!list.length) {
-  html += '<div style="opacity:.7">Пока событий нет 📭</div>';
-} else {
-  list.forEach(ev => {
-    html += '<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,0.1)">';
-    html += '<span style="opacity:.65;white-space:nowrap;font-size:13px">' + escHtml(ev.date) + '</span>';
-    html += '<span style="flex:1">' + escHtml(ev.text) + '</span>';
-    if (creator) html += '<button onclick="removeEvent(' + ev.id + ')" title="Убрать" style="background:none;border:none;color:#e74c3c;cursor:pointer;font-size:16px;padding:0 4px">✕</button>';
-    html += '</div>';
-  });
-}
-html += '</div>';
-box.innerHTML = html;
-}
-renderEvents();
+mergeBase();
+refreshAll();
+applySiteLock();
 </script>
-
 </body>
 </html>
