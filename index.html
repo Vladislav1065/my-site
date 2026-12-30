@@ -2983,6 +2983,88 @@ navigator.clipboard.writeText(code).then(() => {
 }
 
 mergeBase();
+/* ===== КАНАЛ ОБНОВЛЕНИЙ ===== */
+const UPDATES_ID = "__gsys_updates";
+var BASE_UPDATES = [];
+function mergeUpdates() {
+let local = [];
+try { local = JSON.parse(localStorage.getItem("site_updates") || "[]"); } catch(e) {}
+const seen = {}, all = [];
+(BASE_UPDATES || []).concat(local).forEach(u => { if (u && u.id && !seen[u.id]) { seen[u.id] = 1; all.push(u); } });
+all.sort((a, b) => a.time - b.time);
+return all;
+}
+function saveUpdatesDB(msgs) { localStorage.setItem("site_updates", JSON.stringify(msgs.slice(-500))); }
+function creatorNick() {
+try { for (const k in BASE_PROFILES) { const o = JSON.parse(BASE_PROFILES[k]); if (o && o.role === "creator") return k; } } catch(e) {}
+return null;
+}
+function ensureUpdatesChannel() {
+const cr = creatorNick();
+if (!cr) return;
+const db = groupsDB();
+const all = Object.keys(getUsers());
+if (!db[UPDATES_ID]) {
+  db[UPDATES_ID] = {
+    name: "Обновления", owner: cr, type: "channel",
+    members: all.indexOf(cr) === -1 ? all.concat(cr) : all.slice(),
+    created: Date.now(), verified: true, verifIcon: "🛠",
+    avaEmoji: "📢", avaImg: "", avaColor: "#0f3b57", botOn: false,
+    warns: {}, banlist: [], settings: { maxWarns: 3, punish: "mute", punishTime: "30м" }, system: true
+  };
+} else {
+  db[UPDATES_ID].owner = cr; db[UPDATES_ID].system = true; db[UPDATES_ID].verified = true;
+  all.forEach(n => { if (!db[UPDATES_ID].members.includes(n)) db[UPDATES_ID].members.push(n); });
+}
+saveGroupsDB(db);
+}
+function getGroupMsgs(id) {
+if (id === UPDATES_ID || id === "sys_updates") return mergeUpdates();
+try { return JSON.parse(localStorage.getItem("site_msg_" + id) || "[]"); } catch(e) { return []; }
+}
+function saveGroupMsgs(id, msgs) {
+if (id === UPDATES_ID || id === "sys_updates") { saveUpdatesDB(msgs); return; }
+localStorage.setItem("site_msg_" + id, JSON.stringify(msgs.slice(-2000)));
+}
+function deleteGroup(id) {
+if (id === UPDATES_ID) { alert("📢 Канал «Обновления» — системный, удалить его нельзя."); return; }
+const g = groupsDB()[id];
+if (!g) return;
+const a = prompt("Удалить «" + g.name + "» навсегда? Впиши УДАЛИТЬ:", "");
+if (a === null) return;
+if (a.trim().toUpperCase() !== "УДАЛИТЬ") { alert("Слово не совпало — беседа не удалена."); return; }
+const db = groupsDB(); delete db[id]; saveGroupsDB(db);
+localStorage.removeItem("site_msg_" + id);
+backToChats(); alert("Беседа удалена.");
+}
+function copyBaseCode() {
+if (!isCreator()) return;
+const users = getUsers();
+const profiles = {};
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
+}
+const code =
+  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
+  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";\n\n" +
+  "var BASE_UPDATES = " + JSON.stringify(mergeUpdates(), null, 2) + ";";
+navigator.clipboard.writeText(code).then(() => {
+  alert("📋 Код базы скопирован!\n\nЗаменить на GitHub: блоки const BASE_USERS и const BASE_PROFILES — как обычно.\nСтроку var BASE_UPDATES = ... — если её ещё нет, допиши её в самый конец файла (после mergeBase();). Затем «Зафиксировать изменения».");
+}).catch(() => { prompt("Скопируй этот код вручную (Ctrl+C):", code); });
+}
+let _updWarned = false;
+const _updSave = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function(k, v) {
+if (k === "site_updates" && !_updWarned && typeof isCreator === "function" && isCreator()) {
+  _updWarned = true;
+  setTimeout(() => { alert("📣 Пост отправлен!\n\nОн уже виден у тебя. Чтобы пост увидели на всех устройствах: «📋 Копировать код базы» в меню профиля → вставь блоки на GitHub → Зафиксировать."); _updWarned = false; }, 300);
+}
+return _updSave(k, v);
+};
+setInterval(ensureUpdatesChannel, 3000);
+ensureUpdatesChannel();
+
 refreshAll();
 applySiteLock();
 </script>
