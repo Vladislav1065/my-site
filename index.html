@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Мой первый сайт</title>
+<title>My Side</title>
 <style>
 body {
   font-family: "PT Sans", Arial, sans-serif;
@@ -534,6 +534,7 @@ button.action:hover { background: #3a78e0; }
   font-size: 18px; overflow: hidden; flex-shrink: 0;
 }
 #dialogHead .dname { font-weight: bold; font-size: 15px; }
+#dialogHead .dsub { color: #9a9a9a; font-size: 12px; }
 #dialogMsgs {
   flex: 1;
   display: flex; flex-direction: column; gap: 8px;
@@ -556,6 +557,12 @@ button.action:hover { background: #3a78e0; }
 .msg.mine .mbubble { background: #2b3d5c; }
 .msg .mhead { font-size: 11px; color: #9a9a9a; margin-bottom: 3px; }
 .msg .mhead .mnick { font-weight: bold; color: #f0f0f0; font-size: 12px; }
+.msg .mava {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; flex-shrink: 0;
+  overflow: hidden;
+}
 .msg .mdel {
   background: transparent; border: none; color: #7b241c;
   cursor: pointer; font-size: 13px; padding: 0 4px;
@@ -609,7 +616,7 @@ button.action:hover { background: #3a78e0; }
 <div id="profileMenu">
 <div class="prow">
   <div class="mini" id="menuAvatar">👤</div>
-  <div><b id="menuNick">Гость</b><span id="menuRoleIcon"></span><span class="tag-pill" id="menuTag" style="display:none;"></span></div>
+  <div><b id="menuNick">Гость</b><span class="tag-pill" id="menuTag" style="display:none;"></span></div>
 </div>
 <div style="text-align:left;margin-top:4px;font-family:monospace;color:#9a9a9a;font-size:13px;" id="menuId"></div>
 <hr style="border:none;border-top:1px solid #333;margin:8px 0;">
@@ -639,7 +646,7 @@ button.action:hover { background: #3a78e0; }
 </div>
 
 <main class="card">
-<h1>Мой первый сайт</h1>
+<h1>My Side</h1>
 <p>Привет! Это моя страница.</p>
 <button class="action" onclick="openAuth()">Личный кабинет</button>
 </main>
@@ -650,7 +657,7 @@ button.action:hover { background: #3a78e0; }
 <div id="membersHead">
   <b>👥 Участники</b>
   <div style="display:flex;gap:8px;">
-    <button class="head-btn" id="filterToggleBtn" onclick="toggleFilter()">⚙</button>
+    <button class="head-btn" onclick="toggleFilter()">⚙</button>
     <button class="head-btn" onclick="closeMembers()">✕ Закрыть</button>
   </div>
 </div>
@@ -698,15 +705,25 @@ button.action:hover { background: #3a78e0; }
   <div id="dialogHead">
     <button id="dialogBack" onclick="backToChats()">←</button>
     <div class="dava" id="dialogAva">👤</div>
-    <div class="dname" id="dialogName"></div>
+    <div>
+      <div class="dname" id="dialogName"></div>
+      <div class="dsub" id="dialogSub"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-left:auto;">
+      <button class="head-btn" id="botSetBtn" style="display:none;" onclick="openBotSettings()">⚙</button>
+      <button class="head-btn" id="grpSetBtn" style="display:none;" onclick="groupSettings()">⚙</button>
+      <button class="head-btn" id="dialogAddBtn" style="display:none;" onclick="addGroupMember()">＋ Добавить</button>
+    </div>
   </div>
   <div id="dialogMsgs"></div>
   <div id="dialogNote"></div>
   <div id="dialogForm">
-    <input id="dialogInput" maxlength="300" placeholder="Сообщение…"
+    <input id="dialogInput" maxlength="300" placeholder="Сообщение… (/help — команды)"
            onkeydown="if(event.key==='Enter'){sendDialog();}">
     <button id="dialogSend" onclick="sendDialog()">➤</button>
   </div>
+  <input type="file" id="grpAvaFile" accept="image/*" style="display:none" onchange="onGroupAvaFile(this)">
+  <input type="file" id="botAvaFile" accept="image/*" style="display:none" onchange="onBotAvaFile(this)">
 </div>
 </div>
 
@@ -747,22 +764,13 @@ button.action:hover { background: #3a78e0; }
 </div>
 
 <script>
-/* ==================================================
- НАСТРОЙКИ АДМИНА — впиши сюда свои данные
- ================================================== */
+/* НАСТРОЙКИ АДМИНА */
 const ADMIN_LOGIN = "Vladislav";      // твой ник создателя
 const ADMIN_PASSWORD = "1029384756";  // секретный пароль (поменяй!)
 
-/* ==================================================
- БАЗА В КОДЕ — аккаунты, которые есть у ВСЕХ навсегда.
- Копируй сюда готовый код кнопкой «📋 Копировать код базы»
- (в меню профиля под создателем) и вставляй вместо этих строк.
- Пока база пустая — здесь ничего менять не нужно.
- ================================================== */
 const BASE_USERS = {
 // "Nick": "sha256-hash пароля",
 };
-
 const BASE_PROFILES = {
 // "Nick": { профиль целиком }
 };
@@ -772,12 +780,14 @@ const LS_SESSION = "site_session";
 const LS_RENAME_REQ = "site_rename_requests";
 const TAG_MAX = 20;
 const EMOJIS = ["👤","🐱","🚀","😎","🦊","🐸","👾","⭐","🔥","🎮"];
+const GEMOJIS = ["👥","📢","💬","🔥","⭐","🚀","🎮","🎨","🏆","💎"];
+const BEMOJIS = ["🤖","🦾","👾","🐱","🦊","🧠","⚡","🌟","💬","🛸"];
 const COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c"];
-
 const TAG_COLORS = ["#4f8cff","#9b59f6","#2ecc71","#f39c12","#e74c3c","#00b8d4","#ff4081","#8d6e63"];
 const TAG_COLOR_NAMES = ["Синий","Фиолетовый","Зелёный","Оранжевый","Красный","Голубой","Розовый","Коричневый"];
 
-/* ---------- РОЛИ И ПРАВА ---------- */
+const SYS_NICK = "My Side";
+
 const ROLES = {
 "":           { title: "Обычный пользователь",  canTag: false, canApprove: false, canMute: false, canBan: false, canVerify: false, canDelete: false, canId: false },
 "helper":     { title: "Хелпер",                canTag: false, canApprove: false, canMute: false, canBan: false, canVerify: false, canDelete: false, canId: false },
@@ -793,9 +803,6 @@ const ROLES = {
 };
 const ROLE_LIST = ["", "helper", "moder", "admin", "techadmin", "rukovodstvo", "mltester", "tester", "sttester", "gltester"];
 
-/* ---------- слияние базы из кода с локальной базой ----------
- аккаунты из BASE_USERS добавляются каждому посетителю,
- если их ещё нет в его браузере — навсегда. */
 function mergeBase() {
 const users = getUsers();
 let changed = false;
@@ -812,11 +819,18 @@ function getUsers() { return JSON.parse(localStorage.getItem(LS_USERS) || "{}");
 function saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); }
 function currentUser() { return localStorage.getItem(LS_SESSION); }
 function getProfile(nick) {
+if (nick === SYS_NICK) {
+  return { emoji: "💠", color: "#16233f", tag: "Сервис", tagColor: "#4f8cff", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "000001", verified: true, verifIcon: "✔" };
+}
+if (nick && nick.indexOf("__bot__") === 0) {
+  return getBotProfile(nick.slice("__bot__".length));
+}
 const raw = localStorage.getItem("site_profile_" + nick);
 if (raw) { try { return JSON.parse(raw); } catch(e) {} }
 return { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "", verified: false, verifIcon: "" };
 }
 function saveProfile(nick, p) {
+if (nick === SYS_NICK || (nick && nick.indexOf("__bot__") === 0)) return;
 localStorage.setItem("site_profile_" + nick, JSON.stringify(p));
 }
 function isCreator() {
@@ -833,26 +847,50 @@ function isAdminSecret(login, pass) {
 return login === ADMIN_LOGIN && pass === ADMIN_PASSWORD;
 }
 
-/* ---------- готовый код базы: копируется в буфер для вставки в index.html ---------- */
-function copyBaseCode() {
-if (!isCreator()) return;
-const users = getUsers();
-const profiles = {};
-for (let i = 0; i < localStorage.length; i++) {
-  const k = localStorage.key(i);
-  if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
+/* личный бот */
+function botKeyOf(me) { return "__bot__" + me; }
+function isBotKey(k) { return k && k.indexOf("__bot__") === 0; }
+function getBot(me) {
+try { return JSON.parse(localStorage.getItem("site_bot_" + me) || "null"); } catch(e) { return null; }
 }
-const code =
-  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
-  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
-navigator.clipboard.writeText(code).then(() => {
-  alert("📋 Код базы скопирован!\n\nТеперь открой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS» и «const BASE_PROFILES» и замени их на скопированный код. Затем «Зафиксировать изменения».");
-}).catch(() => {
-  prompt("Скопируй этот код вручную (Ctrl+C):", code);
-});
+function saveBot(me, b) { localStorage.setItem("site_bot_" + me, JSON.stringify(b)); }
+function createBot(me) {
+const b = {
+  enabled: true,
+  name: "Мой бот",
+  avaEmoji: "🤖",
+  avaImg: "",
+  avaColor: "#2b2b3d",
+  rules: [],
+  defaultReply: "🤖 Я пока не знаю, что ответить. Настрой меня через ⚙ в шапке чата!",
+  greeting: "Привет! Я твой личный бот 🤖\nВ личке отвечаю по правилам, а в беседах выполняю команды: /help"
+};
+saveBot(me, b);
+const msgs = getDialog(me, botKeyOf(me));
+msgs.push({ from: botKeyOf(me), text: b.greeting, time: Date.now() });
+saveDialog(me, botKeyOf(me), msgs);
+return b;
+}
+function getBotProfile(owner) {
+const b = getBot(owner);
+return {
+  emoji: (b && b.avaEmoji) || "🤖",
+  color: (b && b.avaColor) || "#2b2b3d",
+  tag: "Бот", tagColor: "#9b59f6", role: "", avatarImg: (b && b.avaImg) || "",
+  banned: false, mutedUntil: 0, muteReason: "", id: "", verified: true, verifIcon: "✔"
+};
+}
+function botReply(me, text) {
+const b = getBot(me);
+if (!b || !b.enabled) return null;
+const low = text.toLowerCase();
+for (const r of (b.rules || [])) {
+  if (r.q && low.indexOf(r.q.toLowerCase()) !== -1) return r.a;
+}
+return b.defaultReply || null;
 }
 
-/* ---------- ID участников ---------- */
+/* ID участников */
 function idTaken(users, id) {
 return Object.keys(users).some(n => getProfile(n).id === id);
 }
@@ -867,14 +905,12 @@ function ensureId(nick) {
 const p = getProfile(nick);
 if (p.id) return p.id;
 p.id = genId(getUsers());
-saveProfile(nick, p);
+if (nick !== SYS_NICK && !isBotKey(nick)) saveProfile(nick, p);
 return p.id;
 }
 
-/* ---------- мут ---------- */
-function isMuted(p) {
-return !!p.mutedUntil && p.mutedUntil > Date.now();
-}
+/* мут */
+function isMuted(p) { return !!p.mutedUntil && p.mutedUntil > Date.now(); }
 function fmtDur(ms) {
 const m = Math.max(1, Math.round(ms / 60000));
 if (m < 60) return m + " мин";
@@ -898,14 +934,16 @@ const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)
 return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
-/* ---------- экспорт и импорт ---------- */
+/* экспорт и импорт */
 function exportAccounts() {
-const data = { users: getUsers(), profiles: {}, requests: getRenameReqs(), dialogs: {}, seen: {}, exported: new Date().toISOString() };
+const data = { users: getUsers(), profiles: {}, requests: getRenameReqs(), dialogs: {}, seen: {}, groups: groupsDB(), gmsgs: {}, bots: {}, exported: new Date().toISOString() };
 for (let i = 0; i < localStorage.length; i++) {
   const k = localStorage.key(i);
   if (k.indexOf("site_profile_") === 0) data.profiles[k] = localStorage.getItem(k);
   if (k.indexOf("site_chat_") === 0) data.dialogs[k] = localStorage.getItem(k);
   if (k.indexOf("site_seen_") === 0) data.seen[k] = localStorage.getItem(k);
+  if (k.indexOf("site_msg_") === 0) data.gmsgs[k] = localStorage.getItem(k);
+  if (k.indexOf("site_bot_") === 0) data.bots[k] = localStorage.getItem(k);
 }
 const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
 const a = document.createElement("a");
@@ -935,6 +973,13 @@ reader.onload = e => {
     Object.keys(data.seen || {}).forEach(k => {
       if (k.indexOf("site_seen_") === 0) localStorage.setItem(k, data.seen[k]);
     });
+    Object.keys(data.gmsgs || {}).forEach(k => {
+      if (k.indexOf("site_msg_") === 0) localStorage.setItem(k, data.gmsgs[k]);
+    });
+    Object.keys(data.bots || {}).forEach(k => {
+      if (k.indexOf("site_bot_") === 0) localStorage.setItem(k, data.bots[k]);
+    });
+    if (data.groups) saveGroupsDB(Object.assign(groupsDB(), data.groups));
     if (data.requests) saveRenameReqs(data.requests);
     refreshAll();
     alert("✅ Аккаунты импортированы — теперь они есть и в этом браузере.");
@@ -943,7 +988,7 @@ reader.onload = e => {
 reader.readAsText(file);
 }
 
-/* ---------- аватарка ---------- */
+/* аватарка */
 function applyAvatar(el, prof) {
 if (prof.avatarImg) {
   el.textContent = "";
@@ -955,7 +1000,6 @@ if (prof.avatarImg) {
   el.style.backgroundImage = "none";
 }
 }
-
 function onAvatarFile(input) {
 const file = input.files && input.files[0];
 input.value = "";
@@ -970,9 +1014,7 @@ reader.onload = e => {
     canvas.width = size; canvas.height = size;
     const ctx = canvas.getContext("2d");
     const side = Math.min(img.width, img.height);
-    const sx = (img.width - side) / 2;
-    const sy = (img.height - side) / 2;
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
     const dataURL = canvas.toDataURL("image/jpeg", 0.85);
     const prof = getProfile(currentUser());
     prof.avatarImg = dataURL;
@@ -985,7 +1027,7 @@ reader.onload = e => {
 reader.readAsDataURL(file);
 }
 
-/* ---------- теги ---------- */
+/* теги */
 function tagColor(tag) {
 let s = 0;
 for (const ch of tag) s = (s * 31 + ch.charCodeAt(0)) % 9999;
@@ -1041,7 +1083,7 @@ refreshAll();
 openMember(nick);
 }
 
-/* ---------- смена ID ---------- */
+/* смена ID */
 function changeId(nick) {
 if (!hasRight("canId")) return;
 const p = getProfile(nick);
@@ -1057,10 +1099,8 @@ refreshAll();
 openMember(nick);
 }
 
-/* ---------- галочки ---------- */
-function verifIcon(p) {
-return p.verifIcon || "✔";
-}
+/* галочки */
+function verifIcon(p) { return p.verifIcon || "✔"; }
 function toggleVerify(nick) {
 if (!hasRight("canVerify")) return;
 const p = getProfile(nick);
@@ -1083,7 +1123,7 @@ refreshAll();
 openMember(nick);
 }
 
-/* ---------- роли ---------- */
+/* роли */
 function openRolePicker(nick) {
 const p = getProfile(nick);
 if (p.role === "creator") { alert("Роль создателя нельзя менять."); return; }
@@ -1111,7 +1151,6 @@ saveProfile(nick, p);
 refreshAll();
 openMember(nick);
 }
-
 function rightsText(p) {
 const role = ROLES[p.role];
 if (!role) return "";
@@ -1126,7 +1165,7 @@ if (role.canId) rights.push("🆔 смена ID");
 return rights.length ? "Права: " + rights.join(", ") : "Прав нет";
 }
 
-/* ---------- мут ---------- */
+/* мут */
 function parseMuteDuration(s) {
 s = s.trim().toLowerCase().replace(",", ".");
 if (/^\d+(\.\d+)?$/.test(s)) return Math.round(parseFloat(s) * 60000);
@@ -1135,6 +1174,18 @@ if (!m) return null;
 const v = parseFloat(m[1]);
 const k = { "ч": 60, "д": 1440, "н": 10080, "м": 43200, "г": 525600 }[m[2]];
 return Math.round(v * k * 60000);
+}
+function applySiteMute(nick, ms, reason) {
+const p = getProfile(nick);
+p.mutedUntil = Date.now() + ms;
+p.muteReason = (reason || "").trim().slice(0, 60);
+saveProfile(nick, p);
+}
+function removeSiteMute(nick) {
+const p = getProfile(nick);
+p.mutedUntil = 0;
+p.muteReason = "";
+saveProfile(nick, p);
 }
 function muteUser(nick) {
 if (!hasRight("canMute")) return;
@@ -1166,23 +1217,18 @@ if (/^[1-9]$/.test(s)) {
 if (ms === null) { alert("Не понял выбор. Впиши цифру 1–9 или длительность: 90, 2ч, 5д, 2н, 3м, 1г"); return; }
 const why = prompt("Причина мута для " + nick + " (покажется в его карточке):", "");
 if (why === null) return;
-p.mutedUntil = Date.now() + ms;
-p.muteReason = why.trim().slice(0, 60);
-saveProfile(nick, p);
+applySiteMute(nick, ms, why);
 refreshAll();
 openMember(nick);
 }
 function unmuteUser(nick) {
 if (!hasRight("canMute")) return;
-const p = getProfile(nick);
-p.mutedUntil = 0;
-p.muteReason = "";
-saveProfile(nick, p);
+removeSiteMute(nick);
 refreshAll();
 openMember(nick);
 }
 
-/* ---------- бан и разбан ---------- */
+/* бан и разбан */
 function banUser(nick) {
 if (!hasRight("canBan")) return;
 const p = getProfile(nick);
@@ -1206,7 +1252,7 @@ refreshAll();
 openMember(nick);
 }
 
-/* ---------- удаление аккаунтов ---------- */
+/* удаление аккаунтов */
 function deleteSelf() {
 const me = currentUser();
 if (!me) return;
@@ -1218,6 +1264,7 @@ const users = getUsers();
 delete users[me];
 saveUsers(users);
 localStorage.removeItem("site_profile_" + me);
+localStorage.removeItem("site_bot_" + me);
 saveRenameReqs(getRenameReqs().filter(r => r.from !== me));
 logout();
 alert("Аккаунт удалён.");
@@ -1241,7 +1288,7 @@ refreshAll();
 alert("Аккаунт " + nick + " удалён.");
 }
 
-/* ---------- участники ---------- */
+/* участники */
 function renderMembers() {
 const users = getUsers();
 const me = currentUser();
@@ -1284,7 +1331,6 @@ names.forEach(n => {
   box.appendChild(card);
 });
 }
-
 function openMembers() {
 closeProfileMenu();
 closeBellMenu();
@@ -1298,11 +1344,9 @@ setTimeout(() => document.getElementById("search").focus(), 50);
 function closeMembers() {
 document.getElementById("membersOverlay").classList.remove("open");
 }
-
 function toggleFilter() {
 document.getElementById("filterPanel").classList.toggle("open");
 }
-
 function roleColor(r) {
 return r === "creator" || r === "rukovodstvo" ? "#f1c40f" :
        r === "techadmin" ? "#5dade2" :
@@ -1312,18 +1356,16 @@ return r === "creator" || r === "rukovodstvo" ? "#f1c40f" :
        r === "tester" || r === "mltester" ? "#7fb3d5" :
        r === "helper" ? "#5dade2" : "#9a9a9a";
 }
-
 function openMember(nick) {
 const p = getProfile(nick);
 ensureId(nick);
 const role = ROLES[p.role] || ROLES[""];
 applyAvatar(document.getElementById("mAva"), p);
 document.getElementById("mName").textContent =
-  nick +
+  nick + (p.verified ? " " + verifIcon(p) : "") +
   (isMuted(p) ? " 🔇" : "") + (p.banned ? " 🔨" : "");
 document.getElementById("mTag").innerHTML =
-  (p.tag ? '<span class="tagBig" style="background:' + (p.tagColor || tagColor(p.tag)) + '">' + p.tag + '</span>' : '') +
-  (p.verified ? ' <span class="okmark" style="font-size:16px;">' + verifIcon(p) + '</span>' : '');
+  (p.tag ? '<span class="tagBig" style="background:' + (p.tagColor || tagColor(p.tag)) + '">' + p.tag + '</span>' : '');
 document.getElementById("mId").textContent = "ID: " + p.id;
 const roleDiv = document.getElementById("mRole");
 if (p.banned) {
@@ -1362,9 +1404,7 @@ if (hasRight("canVerify")) {
 }
 if (isCreator() && p.role !== "creator") {
   const safeNick = nick.replace(/'/g, "\\'");
-  html +=
-    '<button class="btn-role"' +
-    ' onclick="openRolePicker(\'' + safeNick + '\')">🎭 Настроить роль</button>';
+  html += '<button class="btn-role" onclick="openRolePicker(\'' + safeNick + '\')">🎭 Настроить роль</button>';
 }
 if (hasRight("canId") && nick !== currentUser()) {
   const safeNick = nick.replace(/'/g, "\\'");
@@ -1390,18 +1430,16 @@ adminDiv.innerHTML = html;
 document.getElementById("memberOverlay").classList.add("open");
 }
 
-/* ---------- вход / выход ---------- */
+/* вход / выход */
 document.getElementById("overlay").onclick = e => {
 if (e.target.id === "overlay") closeAuth();
 };
-
 function openAuth() {
 closeProfileMenu();
 switchTab(currentUser() ? null : "login");
 document.getElementById("overlay").classList.add("open");
 }
 function closeAuth() { document.getElementById("overlay").classList.remove("open"); }
-
 function switchTab(tab) {
 document.getElementById("tabLogin").classList.toggle("active", tab === "login");
 document.getElementById("tabSignup").classList.toggle("active", tab === "signup");
@@ -1411,7 +1449,6 @@ document.getElementById("authMsg").textContent = "";
 document.getElementById("logoutBtn").style.display = "none";
 }
 
-/* создатель входит в любом браузере, даже если аккаунта ещё нет */
 async function submitAuth() {
 const mode = document.getElementById("authSubmit").dataset.mode;
 const login = document.getElementById("login").value.trim();
@@ -1466,7 +1503,7 @@ closeProfileMenu();
 closeBellMenu();
 }
 
-/* ---------- смена ника ---------- */
+/* смена ника */
 function renameUser() {
 const me = getProfile(currentUser());
 if (me.banned) { alert("Заблокированные не могут подавать заявки."); return; }
@@ -1498,6 +1535,8 @@ keys.forEach(k => {
     if (newKey !== k) { localStorage.setItem(newKey, localStorage.getItem(k)); localStorage.removeItem(k); }
   }
 });
+localStorage.setItem("site_bot_" + nick, localStorage.getItem("site_bot_" + old));
+localStorage.removeItem("site_bot_" + old);
 refreshAll();
 alert("✅ Заявка отправлена.");
 }
@@ -1533,7 +1572,7 @@ refreshAll();
 renderBell();
 }
 
-/* ---------- колокольчик ---------- */
+/* колокольчик */
 function renderBell() {
 const reqs = getRenameReqs();
 const list = document.getElementById("bellList");
@@ -1578,7 +1617,7 @@ function closeBellMenu() {
 document.getElementById("bellMenu").classList.remove("open");
 }
 
-/* ---------- ЛИЧНЫЕ ЧАТЫ ---------- */
+/* ЧАТЫ */
 function dialogKey(a, b) {
 return "site_chat_" + [a, b].sort().join("::");
 }
@@ -1588,19 +1627,54 @@ try { return JSON.parse(localStorage.getItem(dialogKey(a, b)) || "[]"); } catch(
 function saveDialog(a, b, msgs) {
 localStorage.setItem(dialogKey(a, b), JSON.stringify(msgs.slice(-200)));
 }
-function seenKey(me) { return "site_seen_" + me; }
 function getSeen(me) {
-try { return JSON.parse(localStorage.getItem(seenKey(me)) || "{}"); } catch(e) { return {}; }
+try { return JSON.parse(localStorage.getItem("site_seen_" + me) || "{}"); } catch(e) { return {}; }
 }
-function setSeen(me, other, ts) {
+function setSeen(me, key, ts) {
 const s = getSeen(me);
-s[other] = ts;
-localStorage.setItem(seenKey(me), JSON.stringify(s));
+s[key] = ts;
+localStorage.setItem("site_seen_" + me, JSON.stringify(s));
 }
-function unreadCount(me, other) {
-const seen = getSeen(me)[other] || 0;
-return getDialog(me, other).filter(m => m.from === other && m.time > seen).length;
+function unreadCount(me, key) {
+const seen = getSeen(me)[key] || 0;
+if (key.indexOf("__g") === 0) {
+  return getGroupMsgs(key.slice(2)).filter(m => m.from !== me && m.time > seen).length;
 }
+return getDialog(me, key).filter(m => m.from === key && m.time > seen).length;
+}
+
+/* группы и каналы */
+function groupsDB() {
+try { return JSON.parse(localStorage.getItem("site_groups") || "{}"); } catch(e) { return {}; }
+}
+function saveGroupsDB(g) { localStorage.setItem("site_groups", JSON.stringify(g)); }
+function saveGroup(id, g) { const db = groupsDB(); db[id] = g; saveGroupsDB(db); }
+function genGroupId() { return "__g" + Date.now().toString(36) + Math.floor(Math.random() * 1000); }
+function getGroupMsgs(id) {
+try { return JSON.parse(localStorage.getItem("site_msg_" + id) || "[]"); } catch(e) { return []; }
+}
+function saveGroupMsgs(id, msgs) {
+localStorage.setItem("site_msg_" + id, JSON.stringify(msgs.slice(-2000)));
+}
+function groupAvaObj(g) {
+return {
+  emoji: g.avaEmoji || (g.type === "channel" ? "📢" : "👥"),
+  avatarImg: g.avaImg || "",
+  color: g.avaColor || "#1e2a1e"
+};
+}
+function gVerifIcon(g) { return g.verifIcon || "✔"; }
+function gSettings(g) {
+return g.settings || { maxWarns: 3, punish: "mute", punishTime: "30м" };
+}
+function msgFromName(from) {
+if (isBotKey(from)) {
+  const b = getBot(from.slice("__bot__".length));
+  return (b && b.name) || "Бот";
+}
+return from;
+}
+
 function unreadTotal() {
 const me = currentUser();
 if (!me) return 0;
@@ -1608,10 +1682,28 @@ let total = 0;
 Object.keys(getUsers()).forEach(n => {
   if (n !== me) total += unreadCount(me, n);
 });
+Object.entries(groupsDB()).forEach(([id, g]) => {
+  if (g.members.includes(me)) total += unreadCount(me, id);
+});
+total += unreadCount(me, SYS_NICK);
+total += unreadCount(me, botKeyOf(me));
 return total;
 }
 
-let activeDialog = null;
+let activeView = null;
+
+function sysWelcome(login, id) {
+return "Добрый день, " + login + "! 👋\n\nВы создали аккаунт в My Side. Ваш ID: " + id + ".\n\n💬 Внизу кнопка «Чаты» — личные чаты, группы 👥, каналы 📢 и личный бот 🤖.\nРад, что вы с нами!";
+}
+function ensureSysWelcome() {
+const me = currentUser();
+if (!me) return;
+if (!getDialog(me, SYS_NICK).length) {
+  const msgs = getDialog(me, SYS_NICK);
+  msgs.push({ from: SYS_NICK, text: sysWelcome(me, ensureId(me)), time: Date.now() });
+  saveDialog(me, SYS_NICK, msgs);
+}
+}
 
 function openChats() {
 closeProfileMenu();
@@ -1619,17 +1711,18 @@ closeBellMenu();
 document.getElementById("memberOverlay").classList.remove("open");
 document.getElementById("membersOverlay").classList.remove("open");
 document.getElementById("chatsOverlay").classList.add("open");
+ensureSysWelcome();
 showChatsList();
 }
 function closeChats() {
 document.getElementById("chatsOverlay").classList.remove("open");
-activeDialog = null;
+activeView = null;
 refreshChatBadge();
 }
 document.getElementById("chatFab").onclick = openChats;
 
 function showChatsList() {
-activeDialog = null;
+activeView = null;
 document.getElementById("dialogView").classList.remove("open");
 document.getElementById("chatsList").style.display = "block";
 document.getElementById("newChatBtn").style.display = "inline-block";
@@ -1640,39 +1733,85 @@ function renderChatsList() {
 const me = currentUser();
 const list = document.getElementById("chatsList");
 if (!me) {
-  list.innerHTML = '<div id="chatsEmpty">Войдите в аккаунт, чтобы видеть личные переписки 🔐</div>';
+  list.innerHTML = '<div id="chatsEmpty">Войдите в аккаунт, чтобы видеть чаты 🔐</div>';
   return;
 }
 const rows = [];
+const sysMsgs = getDialog(me, SYS_NICK);
+const sysLast = sysMsgs.length ? sysMsgs[sysMsgs.length - 1]
+  : { from: SYS_NICK, text: "Добрый день! 👋 Добро пожаловать в My Side.", time: Date.now() };
+rows.push({ kind: "personal", nick: SYS_NICK, last: sysLast, unread: unreadCount(me, SYS_NICK) });
+const bot = getBot(me);
+const botKey = botKeyOf(me);
+const botMsgs = getDialog(me, botKey);
+const botLast = botMsgs.length ? botMsgs[botMsgs.length - 1]
+  : { from: botKey, text: "🤖 Бот ещё не создан. «✏️ Новый чат» → «Мой бот»", time: Date.now() };
+rows.push({ kind: "bot", last: botLast, unread: unreadCount(me, botKey) });
 Object.keys(getUsers()).forEach(n => {
   if (n === me) return;
   const msgs = getDialog(me, n);
   if (!msgs.length) return;
-  const last = msgs[msgs.length - 1];
-  const unread = unreadCount(me, n);
-  rows.push({ nick: n, last: last, unread: unread });
+  rows.push({ kind: "personal", nick: n, last: msgs[msgs.length - 1], unread: unreadCount(me, n) });
 });
-if (!rows.length) {
-  list.innerHTML = '<div id="chatsEmpty">Переписок пока нет.<br>Нажми «✏️ Новый чат» и выбери участника 💬</div>';
-  return;
-}
-rows.sort((a, b) => b.last.time - a.last.time);
+Object.entries(groupsDB()).forEach(([id, g]) => {
+  if (!g.members.includes(me)) return;
+  const msgs = getGroupMsgs(id);
+  const last = msgs.length ? msgs[msgs.length - 1]
+    : { from: SYS_NICK, text: (g.type === "channel" ? "Канал" : "Группа") + " создан(а) 🎉", time: g.created || Date.now() };
+  rows.push({ kind: "group", id: id, g: g, last: last, unread: unreadCount(me, id) });
+});
 list.innerHTML = "";
+rows.slice(1).sort((a, b) => b.last.time - a.last.time);
 rows.forEach(r => {
-  const p = getProfile(r.nick);
   const row = document.createElement("div");
   row.className = "chat-row";
-  row.innerHTML =
-    '<div class="cava" style="background-color:' + p.color + '"></div>' +
-    '<div class="cinfo">' +
-      '<div class="crow1"><span class="cname">' + r.nick + '</span>' +
-      '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
-      '<div class="ctext">' + (r.last.from === me ? "Вы: " : "") +
-        r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '</div>' +
-    '</div>' +
-    (r.unread ? '<div class="cbadge">' + r.unread + '</div>' : '');
-  applyAvatar(row.querySelector(".cava"), p);
-  row.onclick = () => openDialog(r.nick);
+  if (r.kind === "personal") {
+    const p = getProfile(r.nick);
+    const ver = p.verified ? ' <span class="okmark" style="color:#2ecc71;">' + verifIcon(p) + '</span>' : "";
+    row.innerHTML =
+      '<div class="cava" style="background-color:' + p.color + '"></div>' +
+      '<div class="cinfo">' +
+        '<div class="crow1"><span class="cname">' + r.nick + ver + '</span>' +
+        '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
+        '<div class="ctext">' + (r.last.from === me ? "Вы: " : "") +
+          r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g," ") + '</div>' +
+      '</div>' +
+      (r.unread ? '<div class="cbadge">' + r.unread + '</div>' : '');
+    applyAvatar(row.querySelector(".cava"), p);
+    row.onclick = () => openDialog(r.nick);
+  } else if (r.kind === "bot") {
+    const bp = bot ? getBotProfile(me) : { emoji: "🤖", color: "#2b2b3d", avatarImg: "" };
+    const on = bot && bot.enabled;
+    row.innerHTML =
+      '<div class="cava"></div>' +
+      '<div class="cinfo">' +
+        '<div class="crow1"><span class="cname">' + (bot ? bot.name : "🤖 Создать бота") +
+        (bot ? ' <span class="okmark" style="color:#2ecc71;">✔</span>' : "") + '</span>' +
+        '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
+        '<div class="ctext">' + (on ? "🤖 " : "⛔ выключен: ") +
+          r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g," ") + '</div>' +
+      '</div>' +
+      (r.unread && bot ? '<div class="cbadge">' + r.unread + '</div>' : "");
+    applyAvatar(row.querySelector(".cava"), bp);
+    row.onclick = () => openBotChat();
+  } else {
+    const g = r.g;
+    const ver = g.verified ? ' <span class="okmark" style="color:#2ecc71;">' + gVerifIcon(g) + '</span>' : "";
+    const icon = g.type === "channel" ? "📢" : "👥";
+    row.innerHTML =
+      '<div class="cava"></div>' +
+      '<div class="cinfo">' +
+        '<div class="crow1"><span class="cname">' + icon + " " + g.name + ver + '</span>' +
+        '<span class="ctime">' + fmtTime(r.last.time) + '</span></div>' +
+        '<div class="ctext">' + (r.last.from === me ? "Вы: " : (r.last.from === SYS_NICK ? "" : msgFromName(r.last.from) + ": ")) +
+          r.last.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\n/g," ") + '</div>' +
+      '</div>' +
+      (r.unread ? '<div class="cbadge">' + r.unread + '</div>' : '');
+    const ava = row.querySelector(".cava");
+    applyAvatar(ava, groupAvaObj(g));
+    ava.style.backgroundColor = groupAvaObj(g).color;
+    row.onclick = () => openGroup(r.id);
+  }
   list.appendChild(row);
 });
 }
@@ -1680,53 +1819,694 @@ rows.forEach(r => {
 function showNewChatPicker() {
 const me = currentUser();
 if (!me) { alert("Сначала войдите в аккаунт."); return; }
+const a = prompt(
+  "1 — 💬 Личный чат (написать участнику)\n" +
+  "2 — 👥 Создать группу\n" +
+  "3 — 📢 Создать канал\n" +
+  "4 — 🤖 Мой личный бот\n\n" +
+  "Впиши цифру:",
+  "1"
+);
+if (a === null) return;
+const s = a.trim();
+if (s === "1") { pickPersonal(); return; }
+if (s === "2") { createChat("group"); return; }
+if (s === "3") { createChat("channel"); return; }
+if (s === "4") { openBotChat(); return; }
+}
+function pickPersonal() {
+const me = currentUser();
 const users = getUsers();
 const others = Object.keys(users).filter(n => n !== me);
 if (!others.length) { alert("Другие участники ещё не зарегистрировались."); return; }
-const a = prompt("С кем начать чат? Впиши ник:\n" + others.slice(0, 15).join("\n"), "");
+const a = prompt("С кем начать чат? Впиши ник:\n" + others.join("\n"), "");
 if (a === null) return;
 const nick = a.trim();
 if (!users[nick]) { alert("Такого участника нет."); return; }
 openDialog(nick);
 }
+function createChat(kind) {
+const me = currentUser();
+const name = prompt(kind === "group" ? "Название группы (до 30 символов):" : "Название канала (до 30 символов):", "").trim();
+if (!name) return;
+const users = getUsers();
+const others = Object.keys(users).filter(n => n !== me);
+const a = prompt(
+  "Впиши ники участников через запятую (можно сколько угодно):\n" +
+  (others.join(", ") || "— пока никого нет —"), ""
+);
+const members = [me];
+if (a && a.trim()) {
+  a.split(",").forEach(n => {
+    const t = n.trim();
+    if (t && users[t] && t !== me && !members.includes(t)) members.push(t);
+  });
+}
+const id = genGroupId();
+const g = {
+  name: name.slice(0, 30),
+  owner: me,
+  type: kind,
+  members: members,
+  created: Date.now(),
+  verified: false,
+  verifIcon: "",
+  avaImg: "",
+  avaEmoji: kind === "channel" ? "📢" : "👥",
+  avaColor: "#1e2a1e",
+  botOn: true,
+  warns: {},
+  banlist: [],
+  settings: { maxWarns: 3, punish: "mute", punishTime: "30м" }
+};
+saveGroup(id, g);
+const msgs = [];
+msgs.push({ from: SYS_NICK, time: Date.now(),
+  text: (kind === "channel" ? "📢 Канал «" : "👥 Группа «") + g.name + "» создан(а).\nУчастников: " + members.length +
+    "\n🤖 Бот создателя активен: команды — /help" });
+saveGroupMsgs(id, msgs);
+openGroup(id);
+}
 
 function openDialog(nick) {
 const me = currentUser();
 if (!me) { alert("Сначала войдите в аккаунт."); return; }
-activeDialog = nick;
+activeView = { type: "personal", nick: nick };
 setSeen(me, nick, Date.now());
-document.getElementById("chatsList").style.display = "none";
-document.getElementById("newChatBtn").style.display = "none";
-document.getElementById("dialogView").classList.add("open");
-
+showDialogShell();
 const p = getProfile(nick);
 const ava = document.getElementById("dialogAva");
 applyAvatar(ava, p);
 ava.style.backgroundColor = p.color;
-document.getElementById("dialogName").textContent = nick;
+document.getElementById("dialogName").innerHTML = nick +
+  (p.verified ? ' <span class="okmark" style="color:#2ecc71;">' + verifIcon(p) + '</span>' : "");
+document.getElementById("dialogSub").textContent = p.tag || "";
+document.getElementById("botSetBtn").style.display = "none";
+document.getElementById("grpSetBtn").style.display = "none";
+document.getElementById("dialogAddBtn").style.display = "none";
+renderDialog();
+}
+
+function showDialogShell() {
+document.getElementById("chatsList").style.display = "none";
+document.getElementById("newChatBtn").style.display = "none";
+document.getElementById("dialogView").classList.add("open");
+}
+
+function openGroup(id) {
+const me = currentUser();
+if (!me) { alert("Сначала войдите в аккаунт."); return; }
+const g = groupsDB()[id];
+if (!g) { alert("Группа не найдена."); backToChats(); return; }
+if (!g.members.includes(me)) { alert("Вы не участник этого чата."); backToChats(); return; }
+activeView = { type: "group", id: id };
+setSeen(me, id, Date.now());
+showDialogShell();
+
+const ava = document.getElementById("dialogAva");
+applyAvatar(ava, groupAvaObj(g));
+ava.style.backgroundColor = groupAvaObj(g).color;
+document.getElementById("dialogName").innerHTML =
+  (g.type === "channel" ? "📢 " : "👥 ") + g.name +
+  (g.verified ? ' <span class="okmark" style="color:#2ecc71;">' + gVerifIcon(g) + '</span>' : "");
+const st = gSettings(g);
+document.getElementById("dialogSub").textContent =
+  (g.type === "channel" ? "Канал · " : "Группа · ") + g.members.length +
+  (g.members.length === 1 ? " участник" : (g.members.length < 5 ? " участника" : " участников")) +
+  (g.type === "channel" ? " · пишет владелец" : "") +
+  " · 🤖 " + (g.botOn ? "вкл" : "выкл") + " · ⚠ " + st.maxWarns;
+document.getElementById("botSetBtn").style.display = "none";
+document.getElementById("grpSetBtn").style.display = (g.owner === me) ? "inline-block" : "none";
+document.getElementById("dialogAddBtn").style.display = (g.owner === me) ? "inline-block" : "none";
 renderDialog();
 }
 
 function backToChats() {
-activeDialog = null;
+activeView = null;
 showChatsList();
 refreshChatBadge();
 }
 
+/* добавление участников без ограничений */
+function addGroupMember() {
+if (!activeView || activeView.type !== "group") return;
+const g = groupsDB()[activeView.id];
+if (!g || g.owner !== currentUser()) return;
+const users = getUsers();
+const candidates = Object.keys(users).filter(n => !g.members.includes(n));
+if (!candidates.length) { alert("Все зарегистрированные уже в этой беседе."); return; }
+const a = prompt(
+  "Кого добавить? Впиши один ник или несколько через запятую:\n" +
+  candidates.join(", "), ""
+);
+if (a === null) return;
+const added = [];
+a.split(",").forEach(n => {
+  const t = n.trim();
+  if (t && users[t] && !g.members.includes(t)) { g.members.push(t); added.push(t); }
+});
+if (!added.length) { alert("Никого нового не добавлено."); return; }
+saveGroup(activeView.id, g);
+const msgs = getGroupMsgs(activeView.id);
+msgs.push({ from: SYS_NICK, time: Date.now(), text: "➕ Добавлен(ы): " + added.join(", ") + ". Теперь участников: " + g.members.length + "." });
+saveGroupMsgs(activeView.id, msgs);
+openGroup(activeView.id);
+refreshChatBadge();
+}
+
+/* настройки беседы */
+function groupSettings() {
+if (!activeView || activeView.type !== "group") return;
+const id = activeView.id;
+const g = groupsDB()[id];
+if (!g || g.owner !== currentUser()) return;
+const st = gSettings(g);
+const a = prompt(
+  "Настройки «" + g.name + "»:\n" +
+  "1 — Лимит варнов (сейчас: " + st.maxWarns + ")\n" +
+  "2 — Наказание за превышение (сейчас: " + (st.punish === "mute" ? "мут" : "кик из беседы") + ")\n" +
+  "3 — Время мута-наказания (сейчас: " + st.punishTime + ")\n" +
+  "4 — Бот в беседе (сейчас: " + (g.botOn ? "ВКЛ" : "ВЫКЛ") + ")\n" +
+  "5 — Фото группы (эмодзи)\n" +
+  "6 — Загрузить своё фото\n" +
+  "7 — Переименовать\n" +
+  "8 — Галочка группы ✔\n" +
+  "9 — Удалить группу\n\n" +
+  "Впиши цифру:", "1"
+);
+if (a === null) return;
+const s = a.trim();
+if (s === "1") {
+  const v = prompt("Сколько варнов до наказания?", String(st.maxWarns));
+  if (v === null) return;
+  const n = parseInt(v, 10);
+  if (isNaN(n) || n < 1 || n > 99) { alert("Впиши число от 1 до 99."); return; }
+  st.maxWarns = n;
+  g.settings = st;
+  saveGroup(id, g);
+  openGroup(id);
+  return;
+}
+if (s === "2") {
+  const v = prompt("Наказание за превышение варнов:\n1 — мут\n2 — кик из беседы", st.punish === "mute" ? "1" : "2");
+  if (v === null) return;
+  st.punish = v.trim() === "2" ? "kick" : "mute";
+  g.settings = st;
+  saveGroup(id, g);
+  openGroup(id);
+  return;
+}
+if (s === "3") {
+  const v = prompt("Время мута-наказания (пример: 30м, 2ч, 5д, 2н, 3м, 1г):", st.punishTime);
+  if (v === null) return;
+  const ms = parseMuteDuration(v);
+  if (ms === null) { alert("Не понял срок. Примеры: 30м, 2ч, 5д, 2н, 3м, 1г"); return; }
+  st.punishTime = v.trim();
+  g.settings = st;
+  saveGroup(id, g);
+  openGroup(id);
+  return;
+}
+if (s === "4") {
+  g.botOn = !g.botOn;
+  saveGroup(id, g);
+  openGroup(id);
+  alert(g.botOn ? "🤖 Бот включён в беседе." : "⛔ Бот выключен в беседе.");
+  return;
+}
+if (s === "5") { chooseGroupEmoji(id); return; }
+if (s === "6") { document.getElementById("grpAvaFile").click(); return; }
+if (s === "7") { renameGroup(id); return; }
+if (s === "8") { toggleGroupVerify(id); return; }
+if (s === "9") { deleteGroup(id); return; }
+}
+
+function chooseGroupEmoji(id) {
+const g = groupsDB()[id];
+if (!g) return;
+const a = prompt(
+  "Фото беседы. Впиши цифру 1–10 или свой эмодзи:\n" +
+  GEMOJIS.map((e, i) => (i + 1) + " — " + e).join("\n"),
+  ""
+);
+if (a === null) return;
+const s = a.trim();
+if (!s) return;
+if (/^[1-9]$|^10$/.test(s)) {
+  g.avaEmoji = GEMOJIS[parseInt(s, 10) - 1];
+  g.avaImg = "";
+} else {
+  g.avaEmoji = s.slice(0, 3);
+  g.avaImg = "";
+}
+saveGroup(id, g);
+openGroup(id);
+renderChatsList();
+}
+
+function onGroupAvaFile(input) {
+if (!activeView || activeView.type !== "group") return;
+const id = activeView.id;
+const file = input.files && input.files[0];
+input.value = "";
+if (!file) return;
+if (!/^image\//.test(file.type)) { alert("Это не картинка. Выбери файл с изображением."); return; }
+const reader = new FileReader();
+reader.onload = e => {
+  const img = new Image();
+  img.onload = () => {
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const side = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    const g = groupsDB()[id];
+    if (!g) return;
+    g.avaImg = canvas.toDataURL("image/jpeg", 0.85);
+    saveGroup(id, g);
+    openGroup(id);
+    renderChatsList();
+  };
+  img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+}
+
+function renameGroup(id) {
+const g = groupsDB()[id];
+if (!g) return;
+const n = prompt("Новое название (до 30 символов):", g.name);
+if (n === null) return;
+const t = n.trim();
+if (!t) return;
+g.name = t.slice(0, 30);
+saveGroup(id, g);
+openGroup(id);
+renderChatsList();
+}
+
+function toggleGroupVerify(id) {
+const g = groupsDB()[id];
+if (!g) return;
+if (g.verified) {
+  g.verified = false;
+  g.verifIcon = "";
+} else {
+  const s = prompt(
+    "Галочка для беседы «" + g.name + "»:\n" +
+    "Пусто — стандартная зелёная ✔\n" +
+    "Можно свой символ или эмодзи: ✅ 💎 ⭐ 🏅",
+    ""
+  );
+  if (s === null) return;
+  g.verified = true;
+  g.verifIcon = s.trim().slice(0, 4) || "✔";
+}
+saveGroup(id, g);
+openGroup(id);
+renderChatsList();
+}
+
+function deleteGroup(id) {
+const g = groupsDB()[id];
+if (!g) return;
+const a = prompt("Удалить «" + g.name + "» навсегда? Впиши УДАЛИТЬ:", "");
+if (a === null) return;
+if (a.trim().toUpperCase() !== "УДАЛИТЬ") { alert("Слово не совпало — беседа не удалена."); return; }
+const db = groupsDB();
+delete db[id];
+saveGroupsDB(db);
+localStorage.removeItem("site_msg_" + id);
+backToChats();
+alert("Беседа удалена.");
+}
+
+/* команды бота в беседе */
+function getTargetNick(arg) {
+const users = getUsers();
+if (users[arg]) return arg;
+const found = Object.keys(users).find(n => (getProfile(n).id || "") === arg);
+return found || null;
+}
+function canUseCommands(g, me) {
+return me === g.owner || hasRight("canBan");
+}
+function handleGroupCommand(id, me, text) {
+const g = groupsDB()[id];
+if (!g) return;
+const ownerBot = getBot(g.owner);
+const botKey = botKeyOf(g.owner);
+const msgs = getGroupMsgs(id);
+const reply = t => {
+  msgs.push({ from: botKey, text: t.slice(0, 300), time: Date.now() });
+  saveGroupMsgs(id, msgs);
+};
+if (!ownerBot || !ownerBot.enabled) { reply("⛔ Бот владельца выключен — команды недоступны."); return; }
+if (!g.botOn) { reply("🤖 Бот выключен в этой беседе. Владелец может включить через ⚙ или /settings."); return; }
+if (!canUseCommands(g, me)) { reply("🚫 Команды может использовать владелец беседы и администрация сайта."); return; }
+
+const parts = text.trim().split(/\s+/);
+const cmd = (parts[0] || "").toLowerCase();
+const arg = parts[1] || "";
+const rest = parts.slice(2).join(" ");
+const st = gSettings(g);
+g.warns = g.warns || {};
+g.banlist = g.banlist || [];
+
+if (cmd === "/help") {
+  reply(
+    "🤖 Команды беседы:\n" +
+    "/warn ник причина — предупреждение\n" +
+    "/unwarn ник — снять последний варн\n" +
+    "/warns ник — варны человека\n" +
+    "/mute ник время причина — мут (2ч, 5д…)\n" +
+    "/unmute ник — размутить\n" +
+    "/kick ник — выгнать из беседы\n" +
+    "/unban ник — вернуть в беседу\n" +
+    "/clear — очистить чат\n" +
+    "/settings — настройки беседы\n\n" +
+    "Лимит: " + st.maxWarns + " варнов → " +
+    (st.punish === "mute" ? "мут " + st.punishTime : "кик") +
+    "\nУ бота права на всё в этой беседе."
+  );
+  return;
+}
+if (cmd === "/settings") { groupSettings(); return; }
+if (cmd === "/clear") {
+  saveGroupMsgs(id, []);
+  renderDialog();
+  refreshChatBadge();
+  return;
+}
+if (cmd === "/warn") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  if (t === g.owner) { reply("👑 Владельца беседы предупредить нельзя."); return; }
+  if (t === me) { reply("🪞 Себя предупредить нельзя 🙂"); return; }
+  g.warns[t] = g.warns[t] || [];
+  g.warns[t].push({ reason: rest || "без причины", time: Date.now() });
+  const n = g.warns[t].length;
+  saveGroup(id, g);
+  if (n >= st.maxWarns) {
+    if (st.punish === "kick") {
+      g.members = g.members.filter(x => x !== t);
+      g.banlist.push(t);
+      saveGroup(id, g);
+      reply("⚠ " + t + ": варн " + n + "/" + st.maxWarns + " — " + (rest || "без причины") + ".\n🚪 Лимит превышен → кик из беседы.");
+    } else {
+      const ms = parseMuteDuration(st.punishTime) || 30 * 60000;
+      applySiteMute(t, ms, "Лимит варнов в «" + g.name + "»");
+      saveGroup(id, g);
+      reply("⚠ " + t + ": варн " + n + "/" + st.maxWarns + " — " + (rest || "без причины") + ".\n🔇 Лимит превышен → мут на " + st.punishTime + ".");
+    }
+    refreshAll();
+  } else {
+    reply("⚠ " + t + ": варн " + n + "/" + st.maxWarns + " — " + (rest || "без причины") + ".");
+  }
+  return;
+}
+if (cmd === "/unwarn") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  if (!g.warns[t] || !g.warns[t].length) { reply("У " + t + " нет варнов."); return; }
+  g.warns[t].pop();
+  saveGroup(id, g);
+  reply("✅ Снят последний варн у " + t + ". Осталось: " + g.warns[t].length + "/" + st.maxWarns + ".");
+  return;
+}
+if (cmd === "/warns") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  const list = g.warns[t] || [];
+  reply(list.length
+    ? "⚠ Варны " + t + " (" + list.length + "/" + st.maxWarns + "):\n" +
+      list.map((w, i) => (i + 1) + ". " + w.reason).join("\n")
+    : "✨ У " + t + " варнов нет.");
+  return;
+}
+if (cmd === "/mute") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  if (t === g.owner) { reply("👑 Владельца беседы замутить нельзя."); return; }
+  const ms = parseMuteDuration(rest.split(/\s+/)[0] || "");
+  if (ms === null) { reply("⏱ Не понял срок. Примеры: 30м, 2ч, 5д, 2н, 3м, 1г"); return; }
+  const reason = rest.split(/\s+/).slice(1).join(" ");
+  applySiteMute(t, ms, reason || "мут в «" + g.name + "»");
+  refreshAll();
+  reply("🔇 " + t + " замучен(а) на " + (rest.split(/\s+/)[0] || "") + (reason ? ". Причина: " + reason : "") + ".");
+  return;
+}
+if (cmd === "/unmute") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  removeSiteMute(t);
+  refreshAll();
+  reply("📢 " + t + " размучен(а).");
+  return;
+}
+if (cmd === "/kick") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  if (t === g.owner) { reply("👑 Владельца беседы выгнать нельзя."); return; }
+  if (!g.members.includes(t)) { reply(t + " и так не в беседе."); return; }
+  g.members = g.members.filter(x => x !== t);
+  g.banlist.push(t);
+  saveGroup(id, g);
+  reply("🚪 " + t + " исключён(а) из беседы" + (rest ? ". Причина: " + rest : "") + ".");
+  refreshAll();
+  openGroup(id);
+  return;
+}
+if (cmd === "/unban") {
+  const t = getTargetNick(arg);
+  if (!t) { reply("❌ Участник «" + arg + "» не найден."); return; }
+  const i = g.banlist.indexOf(t);
+  if (i === -1) { reply(t + " не в чёрном списке."); return; }
+  g.banlist.splice(i, 1);
+  g.members.push(t);
+  saveGroup(id, g);
+  reply("✅ " + t + " снова в беседе.");
+  refreshAll();
+  return;
+}
+reply("❓ Неизвестная команда. Напиши /help");
+}
+
+/* личный бот: чат и настройки */
+function openBotChat() {
+const me = currentUser();
+if (!me) { alert("Сначала войдите в аккаунт."); return; }
+if (!getBot(me)) createBot(me);
+activeView = { type: "bot" };
+setSeen(me, botKeyOf(me), Date.now());
+showDialogShell();
+renderBotHead();
+renderDialog();
+}
+function renderBotHead() {
+const me = currentUser();
+const b = getBot(me);
+const bp = getBotProfile(me);
+const ava = document.getElementById("dialogAva");
+applyAvatar(ava, bp);
+ava.style.backgroundColor = bp.color;
+document.getElementById("dialogName").innerHTML = (b ? b.name : "Мой бот") +
+  ' <span class="okmark" style="color:#2ecc71;">✔</span>';
+document.getElementById("dialogSub").textContent =
+  (b && b.enabled ? "🤖 Личный бот · правил: " + (b.rules || []).length : "🤖 Личный бот · ВЫКЛЮЧЕН");
+document.getElementById("botSetBtn").style.display = "inline-block";
+document.getElementById("grpSetBtn").style.display = "none";
+document.getElementById("dialogAddBtn").style.display = "none";
+}
+function openBotSettings() {
+const me = currentUser();
+if (!me) return;
+let b = getBot(me);
+if (!b) { b = createBot(me); openBotChat(); return; }
+const a = prompt(
+  "Настройки бота «" + b.name + "»:\n" +
+  "1 — Вкл/выкл бота (сейчас: " + (b.enabled ? "ВКЛ" : "ВЫКЛ") + ")\n" +
+  "2 — Имя бота\n" +
+  "3 — Аватар бота (эмодзи)\n" +
+  "4 — Загрузить своё фото\n" +
+  "5 — Добавить правило (слово → ответ)\n" +
+  "6 — Список правил и удаление\n" +
+  "7 — Ответ, если ничего не подошло\n" +
+  "8 — Приветствие\n" +
+  "9 — Удалить бота\n\n" +
+  "Права: бот админ во всех твоих беседах — варны, муты, кик.\nВпиши цифру:", "5"
+);
+if (a === null) return;
+const s = a.trim();
+if (s === "1") {
+  b.enabled = !b.enabled;
+  saveBot(me, b);
+  renderBotHead(); renderDialog(); renderChatsList();
+  alert(b.enabled ? "🤖 Бот включён." : "⛔ Бот выключен.");
+  return;
+}
+if (s === "2") {
+  const n = prompt("Имя бота (до 20 символов):", b.name);
+  if (n === null) return;
+  const t = n.trim();
+  if (t) b.name = t.slice(0, 20);
+  saveBot(me, b);
+  renderBotHead(); renderChatsList();
+  return;
+}
+if (s === "3") {
+  const a2 = prompt(
+    "Аватар бота. Впиши цифру 1–10 или свой эмодзи:\n" +
+    BEMOJIS.map((e, i) => (i + 1) + " — " + e).join("\n"),
+    ""
+  );
+  if (a2 === null) return;
+  const t = a2.trim();
+  if (!t) return;
+  if (/^[1-9]$|^10$/.test(t)) {
+    b.avaEmoji = BEMOJIS[parseInt(t, 10) - 1];
+    b.avaImg = "";
+  } else {
+    b.avaEmoji = t.slice(0, 3);
+    b.avaImg = "";
+  }
+  saveBot(me, b);
+  renderBotHead(); renderDialog(); renderChatsList();
+  return;
+}
+if (s === "4") { document.getElementById("botAvaFile").click(); return; }
+if (s === "5") {
+  const a2 = prompt(
+    "Новое правило. Формат:\nслово | ответ\n\nНапример:\nпривет | Привет! Как дела?",
+    "привет | Привет! 👋"
+  );
+  if (a2 === null) return;
+  const t = a2.trim();
+  if (!t) return;
+  const parts = t.split("|");
+  const q = (parts[0] || "").trim().slice(0, 40);
+  const ans = (parts.slice(1).join("|") || "").trim().slice(0, 300);
+  if (!q || !ans) { alert("Нужно и слово, и ответ через знак |"); return; }
+  b.rules = b.rules || [];
+  b.rules.push({ q: q, a: ans });
+  saveBot(me, b);
+  renderBotHead();
+  alert("✅ Правило добавлено.");
+  return;
+}
+if (s === "6") {
+  if (!(b.rules || []).length) { alert("Правил пока нет. Добавь через пункт 5."); return; }
+  const a2 = prompt(
+    "Правила бота:\n" +
+    b.rules.map((r, i) => (i + 1) + " — «" + r.q + "» → «" + r.a.slice(0, 30) + "»").join("\n") +
+    "\n\nВпиши номер правила, чтобы удалить:",
+    ""
+  );
+  if (a2 === null) return;
+  const idx = parseInt(a2.trim(), 10) - 1;
+  if (isNaN(idx) || !b.rules[idx]) { alert("Нет такого номера."); return; }
+  const removed = b.rules.splice(idx, 1)[0];
+  saveBot(me, b);
+  renderBotHead();
+  alert("🗑 Правило удалено.");
+  return;
+}
+if (s === "7") {
+  const a2 = prompt("Что бот отвечает, если ни одно правило не подошло:", b.defaultReply || "");
+  if (a2 === null) return;
+  b.defaultReply = a2.trim().slice(0, 300);
+  saveBot(me, b);
+  alert("✅ Сохранено.");
+  return;
+}
+if (s === "8") {
+  const a2 = prompt("Первое сообщение бота при создании:", b.greeting || "");
+  if (a2 === null) return;
+  b.greeting = a2.trim().slice(0, 300);
+  saveBot(me, b);
+  alert("✅ Приветствие обновится у следующего созданного бота.");
+  return;
+}
+if (s === "9") {
+  const a2 = prompt("Удалить бота навсегда? Впиши УДАЛИТЬ:", "");
+  if (a2 === null) return;
+  if (a2.trim().toUpperCase() !== "УДАЛИТЬ") { alert("Слово не совпало — бот не удалён."); return; }
+  localStorage.removeItem("site_bot_" + me);
+  localStorage.removeItem(dialogKey(me, botKeyOf(me)));
+  activeView = null;
+  backToChats();
+  alert("Бот удалён.");
+  return;
+}
+}
+function onBotAvaFile(input) {
+const me = currentUser();
+if (!me) return;
+const file = input.files && input.files[0];
+input.value = "";
+if (!file) return;
+if (!/^image\//.test(file.type)) { alert("Это не картинка. Выбери файл с изображением."); return; }
+const reader = new FileReader();
+reader.onload = e => {
+  const img = new Image();
+  img.onload = () => {
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    const side = Math.min(img.width, img.height);
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    const b = getBot(me);
+    if (!b) return;
+    b.avaImg = canvas.toDataURL("image/jpeg", 0.85);
+    saveBot(me, b);
+    renderBotHead(); renderDialog(); renderChatsList();
+  };
+  img.src = e.target.result;
+};
+reader.readAsDataURL(file);
+}
+
 function renderDialog() {
-if (!activeDialog) return;
+if (!activeView) return;
 const me = currentUser();
 const box = document.getElementById("dialogMsgs");
-const msgs = getDialog(me, activeDialog);
+const isGroup = activeView.type === "group";
+const isBot = activeView.type === "bot";
+const botKey = botKeyOf(me);
+const msgs = isGroup ? getGroupMsgs(activeView.id) : getDialog(me, isBot ? botKey : activeView.nick);
 box.innerHTML = "";
 if (!msgs.length) {
   box.innerHTML = '<div id="dialogEmpty">Начните переписку первым! 👋</div>';
 } else {
+  const b = isBot ? getBot(me) : null;
   msgs.forEach((m, i) => {
     const row = document.createElement("div");
     row.className = "msg" + (m.from === me ? " mine" : "");
+    const isSys = m.from === SYS_NICK;
+    const mIsBot = isBot || (isGroup && isBotKey(m.from));
+    if (isGroup || isSys || isBot) {
+      const mp = getProfile(m.from);
+      const ava = document.createElement("div");
+      ava.className = "mava";
+      ava.style.backgroundColor = mp.color;
+      applyAvatar(ava, mp);
+      row.appendChild(ava);
+    }
+    const border = isSys
+      ? ' style="border:1px solid #4f8cff;"'
+      : (mIsBot ? ' style="border:1px solid #9b59f6;"' : "");
     const div = document.createElement("div");
-    div.innerHTML = '<div class="mbubble"><div class="mhead"><span class="mnick">' + m.from + '</span> · ' + fmtTime(m.time) + '</div>' +
+    let head;
+    if (mIsBot) {
+      head = '<span class="mnick">' + (isBot && b ? b.name : msgFromName(m.from)) + '</span> <span style="color:#2ecc71;">✔</span> · ' + fmtTime(m.time);
+    } else if (isSys) {
+      head = '<span class="mnick">' + SYS_NICK + '</span> <span style="color:#2ecc71;">✔</span> · ' + fmtTime(m.time);
+    } else {
+      head = '<span class="mnick">' + m.from + '</span> · ' + fmtTime(m.time);
+    }
+    div.innerHTML = '<div class="mbubble"' + border + '><div class="mhead">' + head + '</div>' +
       m.text.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;") + '</div>';
     row.appendChild(div);
     if (m.from === me || hasRight("canBan")) {
@@ -1743,13 +2523,24 @@ if (!msgs.length) {
 }
 const note = document.getElementById("dialogNote");
 const myP = getProfile(me);
-if (myP.banned) note.textContent = "🔨 Заблокированные не могут писать.";
-else if (isMuted(myP)) note.textContent = "🔇 Мут: писать можно через " + fmtDur(myP.mutedUntil - Date.now()) + ".";
-else note.textContent = "";
+if (isGroup) {
+  const g = groupsDB()[activeView.id];
+  if (g && g.type === "channel" && g.owner !== me) note.textContent = "📢 В канале пишет только владелец.";
+  else note.textContent = "";
+} else if (isBot) {
+  const bb = getBot(me);
+  note.textContent = (bb && bb.enabled) ? "🤖 Бот отвечает по правилам. Настройки — ⚙ в шапке." : "⛔ Бот выключен: кнопка ⚙ в шапке.";
+} else if (myP.banned) {
+  note.textContent = "🔨 Заблокированные не могут писать.";
+} else if (isMuted(myP)) {
+  note.textContent = "🔇 Мут: писать можно через " + fmtDur(myP.mutedUntil - Date.now()) + ".";
+} else {
+  note.textContent = "";
+}
 }
 
 function sendDialog() {
-if (!activeDialog) return;
+if (!activeView) return;
 const me = currentUser();
 if (!me) { alert("Сначала войдите в аккаунт."); return; }
 const myP = getProfile(me);
@@ -1758,23 +2549,64 @@ if (isMuted(myP)) { alert("🔇 Вы в муте: писать можно чер
 const input = document.getElementById("dialogInput");
 const text = input.value.trim();
 if (!text) return;
-const msgs = getDialog(me, activeDialog);
-msgs.push({ from: me, text: text.slice(0, 300), time: Date.now() });
-saveDialog(me, activeDialog, msgs);
-setSeen(me, activeDialog, Date.now());
+if (activeView.type === "group") {
+  if (text.indexOf("/") === 0) {
+    handleGroupCommand(activeView.id, me, text);
+    setSeen(me, activeView.id, Date.now());
+    input.value = "";
+    renderDialog();
+    refreshChatBadge();
+    return;
+  }
+  const g = groupsDB()[activeView.id];
+  if (g.type === "channel" && g.owner !== me) {
+    alert("📢 В канале пишет только владелец.");
+    return;
+  }
+  const msgs = getGroupMsgs(activeView.id);
+  msgs.push({ from: me, text: text.slice(0, 300), time: Date.now() });
+  saveGroupMsgs(activeView.id, msgs);
+} else {
+  const isBot = activeView.type === "bot";
+  const nick = isBot ? botKeyOf(me) : activeView.nick;
+  const msgs = getDialog(me, nick);
+  msgs.push({ from: me, text: text.slice(0, 300), time: Date.now() });
+  saveDialog(me, nick, msgs);
+  if (isBot) {
+    const reply = botReply(me, text);
+    if (reply) {
+      msgs.push({ from: nick, text: reply.slice(0, 300), time: Date.now() });
+      saveDialog(me, nick, msgs);
+    }
+  } else if (nick === SYS_NICK) {
+    msgs.push({ from: SYS_NICK, time: Date.now(),
+      text: "Я — официальный сервис-аккаунт My Side ✔\n\nПодсказки:\n✏️ Новый чат → личный чат, группа 👥, канал 📢 или бот 🤖\n🔍 Список участников — найти людей\n\nПроблемы? Пиши создателю напрямую." });
+    saveDialog(me, nick, msgs);
+  }
+}
+setSeen(me, activeView.type === "group" ? activeView.id : (activeView.type === "bot" ? botKeyOf(me) : activeView.nick), Date.now());
 input.value = "";
 renderDialog();
 refreshChatBadge();
 }
 
 function deleteDialogMsg(index) {
-if (!activeDialog) return;
+if (!activeView) return;
 const me = currentUser();
-const msgs = getDialog(me, activeDialog);
-if (!msgs[index]) return;
-if (msgs[index].from !== me && !hasRight("canBan")) return;
-msgs.splice(index, 1);
-saveDialog(me, activeDialog, msgs);
+if (activeView.type === "group") {
+  const msgs = getGroupMsgs(activeView.id);
+  if (!msgs[index]) return;
+  if (msgs[index].from !== me && !hasRight("canBan")) return;
+  msgs.splice(index, 1);
+  saveGroupMsgs(activeView.id, msgs);
+} else {
+  const nick = activeView.type === "bot" ? botKeyOf(me) : activeView.nick;
+  const msgs = getDialog(me, nick);
+  if (!msgs[index]) return;
+  if (msgs[index].from !== me && !hasRight("canBan")) return;
+  msgs.splice(index, 1);
+  saveDialog(me, nick, msgs);
+}
 renderDialog();
 }
 
@@ -1800,16 +2632,33 @@ function fmtTime(ts) {
 return new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-/* ---------- лупа открывает участников ---------- */
 document.getElementById("searchBtn").onclick = openMembers;
 
-/* ---------- аватар ---------- */
+/* код базы */
+function copyBaseCode() {
+if (!isCreator()) return;
+const users = getUsers();
+const profiles = {};
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
+}
+const code =
+  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
+  "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
+navigator.clipboard.writeText(code).then(() => {
+  alert("📋 Код базы скопирован!\n\nОткрой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS» и «const BASE_PROFILES» и замени их на скопированный код. Затем «Зафиксировать изменения».");
+}).catch(() => {
+  prompt("Скопируй этот код вручную (Ctrl+C):", code);
+});
+}
+
+/* аватар */
 function toggleAvatarPicker() {
 const p = document.getElementById("avatarPicker");
 p.style.display = p.style.display === "none" ? "block" : "none";
 if (p.style.display === "block") buildPickers();
 }
-
 function buildPickers() {
 const prof = getProfile(currentUser());
 const eg = document.getElementById("emojiGrid");
@@ -1838,13 +2687,11 @@ COLORS.forEach(c => {
 });
 }
 
-/* ---------- меню профиля ---------- */
+/* меню профиля */
 document.getElementById("avatarBtn").onclick = () => {
 document.getElementById("profileMenu").classList.toggle("open");
 };
-document.getElementById("userBtn").onclick = () => {
-openAuth();
-};
+document.getElementById("userBtn").onclick = () => openAuth();
 document.addEventListener("click", e => {
 const pm = document.getElementById("profileMenu");
 if (pm.classList.contains("open") && !pm.contains(e.target) &&
@@ -1858,13 +2705,10 @@ document.getElementById("profileMenu").classList.remove("open");
 document.getElementById("avatarPicker").style.display = "none";
 }
 
-/* ---------- обновление экрана ---------- */
+/* обновление экрана */
 function refreshAll() {
 const user = currentUser();
-const prof = user
-  ? getProfile(user)
-  : { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "", verified: false, verifIcon: "" };
-const role = ROLES[prof.role] || ROLES[""];
+const prof = user ? getProfile(user) : { emoji: "👤", color: "#2a2a2a", tag: "", tagColor: "", role: "", avatarImg: "", banned: false, mutedUntil: 0, muteReason: "", id: "", verified: false, verifIcon: "" };
 const banned = !!user && !!prof.banned;
 const muted = !!user && isMuted(prof);
 
@@ -1874,7 +2718,6 @@ document.getElementById("avatarBtn").style.backgroundColor = user ? prof.color :
 applyAvatar(document.getElementById("menuAvatar"), prof);
 document.getElementById("menuAvatar").style.backgroundColor = prof.color;
 document.getElementById("menuNick").textContent = user || "Гость";
-document.getElementById("menuRoleIcon").textContent = "";
 document.getElementById("menuId").textContent = user ? "ID: " + (prof.id || "—") : "";
 
 document.getElementById("banBanner").style.display = banned ? "block" : "none";
@@ -1899,13 +2742,10 @@ if (user && prof.tag) {
 }
 
 document.getElementById("changeAvatarBtn").style.display = (user && !banned && !muted) ? "block" : "none";
-document.getElementById("changeTagBtn").style.display =
-  (user && !banned && !muted && hasRight("canTag")) ? "block" : "none";
+document.getElementById("changeTagBtn").style.display = (user && !banned && !muted && hasRight("canTag")) ? "block" : "none";
 document.getElementById("renameBtn").style.display = (user && !banned && !muted) ? "block" : "none";
 document.getElementById("menuLogout").style.display = user ? "block" : "none";
-
-document.getElementById("deleteAccBtn").style.display =
-  (user && !banned && !muted && user !== ADMIN_LOGIN) ? "block" : "none";
+document.getElementById("deleteAccBtn").style.display = (user && !banned && !muted && user !== ADMIN_LOGIN) ? "block" : "none";
 document.getElementById("baseBtn").style.display = isCreator() ? "block" : "none";
 document.getElementById("exportBtn").style.display = isCreator() ? "block" : "none";
 document.getElementById("importBtn").style.display = isCreator() ? "block" : "none";
@@ -1914,8 +2754,7 @@ if (user) {
   document.getElementById("logoutBtn").style.display = "block";
   document.getElementById("authSubmit").style.display = "none";
   document.querySelector(".tabs").style.display = "none";
-  document.querySelector("#authBox .sub").textContent =
-    banned ? "Ваш аккаунт заблокирован" : "Вы вошли как " + user;
+  document.querySelector("#authBox .sub").textContent = banned ? "Ваш аккаунт заблокирован" : "Вы вошли как " + user;
 } else {
   document.getElementById("logoutBtn").style.display = "none";
   document.getElementById("authSubmit").style.display = "block";
@@ -1924,17 +2763,15 @@ if (user) {
 }
 renderBell();
 if (document.getElementById("membersOverlay").classList.contains("open")) renderMembers();
+if (document.getElementById("chatsOverlay").classList.contains("open") && !activeView) renderChatsList();
 refreshChatBadge();
 }
 
 setInterval(() => {
 const u = currentUser();
-if (u) {
-  const p = getProfile(u);
-  if (isMuted(p)) refreshAll();
-}
+if (u && isMuted(getProfile(u))) refreshAll();
 if (document.getElementById("chatsOverlay").classList.contains("open")) {
-  if (activeDialog) renderDialog();
+  if (activeView) renderDialog();
   else renderChatsList();
 } else {
   refreshChatBadge();
