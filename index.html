@@ -810,12 +810,25 @@ const users = getUsers();
 let changed = false;
 Object.keys(BASE_USERS).forEach(n => {
   if (!users[n]) { users[n] = BASE_USERS[n]; changed = true; }
-  if (BASE_PROFILES[n] && !localStorage.getItem("site_profile_" + n)) {
-    localStorage.setItem("site_profile_" + n, JSON.stringify(BASE_PROFILES[n]));
+  if (BASE_PROFILES[n]) {
+    let base = BASE_PROFILES[n];
+    if (typeof base === "string") {
+      try { base = JSON.parse(base); } catch(e) { base = null; }
+    }
+    if (base && typeof base === "object" && !Array.isArray(base)) {
+      const cur = getProfile(n);
+      const broken = typeof cur !== "object" || Array.isArray(cur) || !cur || !cur.id;
+      const needFix = broken || (!cur.tag && base.tag);
+      if (needFix) {
+        localStorage.setItem("site_profile_" + n, JSON.stringify(base));
+        changed = true;
+      }
+    }
   }
 });
 if (changed) saveUsers(users);
 }
+
 
 function getUsers() { return JSON.parse(localStorage.getItem(LS_USERS) || "{}"); }
 function saveUsers(u) { localStorage.setItem(LS_USERS, JSON.stringify(u)); }
