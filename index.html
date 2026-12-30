@@ -3414,6 +3414,55 @@ window[name] = function () { const r = f.apply(this, arguments); cloudSave(); re
 }
 });
 
+/* ===== ПАТЧ: выдача ID и ранга при одобрении заявки ===== */
+var ROLE_PRESETS = {
+"1": { role: "user",    tag: "Участник",  prefix: "U" },
+"2": { role: "admin",   tag: "Админ",     prefix: "A" },
+"3": { role: "creator", tag: "Создатель", prefix: "C" }
+};
+function nextId(prefix) {
+const users = getUsers();
+let max = 0;
+Object.keys(users).forEach(function (n) {
+  const p = getProfile(n);
+  if (p && typeof p.customId === "string") {
+    const m = p.customId.match(new RegExp("^" + prefix + "-(\\d+)$"));
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  }
+});
+return prefix + "-" + String(max + 1).padStart(3, "0");
+}
+if (typeof window["approveReg"] === "function") {
+const _approveReg = window["approveReg"];
+window["approveReg"] = function (i) {
+  const req = (getRegReqs() || [])[i];
+  if (!req) return _approveReg.apply(this, arguments);
+  const nick = req.from;
+  const role = prompt("Ранг для " + nick + ":\n1 — Участник\n2 — Админ\n3 — Создатель", "1");
+  if (role === null) return;
+  const preset = ROLE_PRESETS[role] || ROLE_PRESETS["1"];
+  const id = prompt("ID для " + nick + " (Enter — авто):", nextId(preset.prefix));
+  if (id === null) return;
+  const r = _approveReg.apply(this, arguments);
+  try {
+    const p = getProfile(nick);
+    if (p) {
+      p.customId = (id || nextId(preset.prefix)).trim();
+      p.role = preset.role;
+      p.tag = preset.tag;
+      localStorage.setItem("site_profile_" + nick, JSON.stringify(p));
+      cloudSave();
+    }
+  } catch (e) {}
+  return r;
+};
+}
+/* Дишик: как получить строку бейджа для ника */
+function idBadgeOf(nick) {
+const p = getProfile(nick);
+return p && p.customId ? p.customId : "";
+}
+
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками и могилками) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
