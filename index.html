@@ -1512,6 +1512,7 @@ msg.style.color = isAdminSecret(login, pass) ? "#f1c40f" : "#7ee787";
 msg.textContent = isAdminSecret(login, pass)
   ? "👑 Вход как создатель!"
   : (mode === "signup" ? "Аккаунт создан! Ваш ID: " + p.id : "Вы вошли!");
+if (mode === "signup") setTimeout(() => promptBaseUpdate(), 1200);
 setTimeout(() => { closeAuth(); msg.style.color = "#ff6b6b"; }, 900);
 }
 
@@ -2655,21 +2656,32 @@ return new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", ho
 document.getElementById("searchBtn").onclick = openMembers;
 
 /* код базы */
-function copyBaseCode() {
-if (!isCreator()) return;
+function buildBaseCode() {
 const users = getUsers();
 const profiles = {};
 for (let i = 0; i < localStorage.length; i++) {
   const k = localStorage.key(i);
   if (k.indexOf("site_profile_") === 0) profiles[k.slice("site_profile_".length)] = localStorage.getItem(k);
 }
-const code =
-  "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
+return "const BASE_USERS = " + JSON.stringify(users, null, 2) + ";\n\n" +
   "const BASE_PROFILES = " + JSON.stringify(profiles, null, 2) + ";";
+}
+function copyBaseCode() {
+if (!isCreator()) return;
+const code = buildBaseCode();
 navigator.clipboard.writeText(code).then(() => {
   alert("📋 Код базы скопирован!\n\nОткрой index.html на GitHub (карандаш ✏️), найди строки «const BASE_USERS» и «const BASE_PROFILES» и замени их на скопированный код. Затем «Зафиксировать изменения».");
 }).catch(() => {
   prompt("Скопируй этот код вручную (Ctrl+C):", code);
+});
+}
+function promptBaseUpdate() {
+if (!isCreator()) return;
+const code = buildBaseCode();
+navigator.clipboard.writeText(code).then(() => {
+  alert("🎉 Новый аккаунт создан!\n\nКод базы со всеми участниками скопирован.\nОсталось: GitHub → index.html → ✏️ → замени BASE_USERS и BASE_PROFILES → «Зафиксировать изменения». Через минуту аккаунт появится у всех.");
+}).catch(() => {
+  prompt("Скопируй этот код вручную (Ctrl+C) и вставь в GitHub вместо BASE_USERS и BASE_PROFILES:", code);
 });
 }
 
