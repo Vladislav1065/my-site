@@ -2092,24 +2092,74 @@ if (!g || g.owner !== currentUser()) return;
 const users = getUsers();
 const candidates = Object.keys(users).filter(n => !g.members.includes(n));
 if (!candidates.length) { alert("Все зарегистрированные уже в этой беседе."); return; }
-const a = prompt(
-  "Кого добавить? Впиши один ник или несколько через запятую:\n" +
-  candidates.join(", "), ""
-);
-if (a === null) return;
-const added = [];
-a.split(",").forEach(n => {
-  const t = n.trim();
-  if (t && users[t] && !g.members.includes(t)) { g.members.push(t); added.push(t); }
+const chosen = [];
+const ov = document.createElement("div");
+ov.style.cssText = "position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+const card = document.createElement("div");
+card.style.cssText = "background:#161b22;color:#e6edf3;border:1px solid #2a2f3a;border-radius:14px;width:100%;max-width:420px;max-height:80vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5)";
+const head = document.createElement("div");
+head.style.cssText = "padding:14px 16px;font-weight:700;border-bottom:1px solid #2a2f3a";
+head.textContent = "➕ Кого добавить в «" + g.name + "»";
+card.appendChild(head);
+const list = document.createElement("div");
+list.style.cssText = "overflow-y:auto;flex:1;padding:8px";
+candidates.forEach(n => {
+const p = getProfile(n);
+const row = document.createElement("div");
+row.style.cssText = "display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;border:2px solid transparent;margin-bottom:4px";
+const ava = document.createElement("div");
+ava.style.cssText = "width:38px;height:38px;border-radius:50%;background-color:" + (p.color || "#2a2a2a") + ";display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0";
+applyAvatar(ava, p);
+const info = document.createElement("div");
+info.style.cssText = "flex:1;min-width:0";
+info.innerHTML = '<div style="font-weight:600">' + n + '</div><div style="font-size:11px;opacity:.6">' + (p.tag ? p.tag : "ID: " + (p.id || "—")) + '</div>';
+const mark = document.createElement("div");
+mark.style.cssText = "font-size:18px;font-weight:700;color:#4f8cff;width:22px;text-align:center;flex-shrink:0";
+row.appendChild(ava);
+row.appendChild(info);
+row.appendChild(mark);
+function paint() {
+  const sel = chosen.indexOf(n) !== -1;
+  row.style.background = sel ? "rgba(79,140,255,.15)" : "transparent";
+  row.style.borderColor = sel ? "#4f8cff" : "transparent";
+  mark.textContent = sel ? "✓" : "";
+  okBtn.textContent = chosen.length ? "Добавить (" + chosen.length + ")" : "Добавить";
+}
+row.onclick = () => {
+  const i = chosen.indexOf(n);
+  if (i === -1) chosen.push(n); else chosen.splice(i, 1);
+  paint();
+};
+list.appendChild(row);
 });
-if (!added.length) { alert("Никого нового не добавлено."); return; }
+card.appendChild(list);
+const foot = document.createElement("div");
+foot.style.cssText = "padding:12px 16px;border-top:1px solid #2a2f3a;display:flex;gap:8px";
+const okBtn = document.createElement("button");
+okBtn.textContent = "Добавить";
+okBtn.style.cssText = "flex:1;padding:10px;border:none;border-radius:10px;background:#4f8cff;color:#fff;font-weight:700;cursor:pointer";
+const noBtn = document.createElement("button");
+noBtn.textContent = "Отмена";
+noBtn.style.cssText = "padding:10px 16px;border:1px solid #2a2f3a;border-radius:10px;background:transparent;color:#e6edf3;cursor:pointer";
+okBtn.onclick = () => {
+if (!chosen.length) { alert("Сначала выбери хотя бы одного человека."); return; }
+chosen.forEach(n => { if (!g.members.includes(n)) g.members.push(n); });
 saveGroup(activeView.id, g);
 const msgs = getGroupMsgs(activeView.id);
-msgs.push({ from: SYS_NICK, time: Date.now(), text: "➕ Добавлен(ы): " + added.join(", ") + ". Теперь участников: " + g.members.length + "." });
+msgs.push({ from: SYS_NICK, time: Date.now(), text: "➕ Добавлен(ы): " + chosen.join(", ") + ". Теперь участников: " + g.members.length + "." });
 saveGroupMsgs(activeView.id, msgs);
+document.body.removeChild(ov);
 openGroup(activeView.id);
 refreshChatBadge();
+};
+noBtn.onclick = () => document.body.removeChild(ov);
+foot.appendChild(okBtn);
+foot.appendChild(noBtn);
+card.appendChild(foot);
+ov.appendChild(card);
+document.body.appendChild(ov);
 }
+
 
 /* настройки беседы */
 function groupSettings() {
