@@ -1563,6 +1563,46 @@ document.getElementById("memberOverlay").classList.add("open");
 }
 
 /* вход / выход */
+/* ===== ЗАЯВКИ НА СОЗДАНИЕ АККАУНТА ===== */
+function getRegReqs() {
+try { return JSON.parse(localStorage.getItem("site_regreqs") || "[]"); } catch (e) { return []; }
+}
+function saveRegReqs(r) { localStorage.setItem("site_regreqs", JSON.stringify(r)); }
+function approveReg(index) {
+const reqs = getRegReqs();
+const r = reqs[index];
+if (!r) return;
+const users = getUsers();
+if (users[r.from]) {
+reqs.splice(index, 1);
+saveRegReqs(reqs);
+cloudSave();
+renderBell();
+alert("Такой ник уже занят — заявка удалена.");
+return;
+}
+users[r.from] = r.pass;
+saveUsers(users);
+const p = getProfile(r.from);
+if (!p.id) p.id = genId(getUsers());
+if (!p.role) p.role = "";
+saveProfile(r.from, p);
+reqs.splice(index, 1);
+saveRegReqs(reqs);
+cloudSave();
+refreshAll();
+renderBell();
+alert("✅ Аккаунт " + r.from + " одобрен! Теперь он может войти со своим паролем.");
+}
+function rejectReg(index) {
+const reqs = getRegReqs();
+reqs.splice(index, 1);
+saveRegReqs(reqs);
+cloudSave();
+refreshAll();
+renderBell();
+}
+
 document.getElementById("overlay").onclick = e => {
 if (e.target.id === "overlay") closeAuth();
 };
@@ -1592,10 +1632,24 @@ if (mode === "signup" && pass.length < 4) { msg.textContent = "Пароль — 
 const users = getUsers();
 const hash = await sha256(pass);
 if (mode === "signup") {
-  if (users[login] && !isAdminSecret(login, pass)) { msg.textContent = "Ник уже занят."; return; }
+if (users[login] && !isAdminSecret(login, pass)) { msg.textContent = "Ник уже занят."; return; }
+if (isAdminSecret(login, pass)) {
   users[login] = hash;
   saveUsers(users);
+} else {
+  const mine = getRegReqs().filter(r => r.from.toLowerCase() === login.toLowerCase());
+  if (mine.length) { msg.textContent = "⏳ Заявка на этот ник уже ждёт одобрения."; return; }
+  const rq = getRegReqs();
+  rq.push({ from: login, pass: hash, time: Date.now() });
+  saveRegReqs(rq);
+  cloudSave();
+  msg.style.color = "#f1c40f";
+  msg.textContent = "⏳ Заявка отправлена на одобрение создателю. Жди!";
+  setTimeout(() => { closeAuth(); switchTab("login"); msg.style.color = "#ff6b6b"; }, 2500);
+  return;
+}
 } else if (isAdminSecret(login, pass)) {
+
   users[login] = hash;
   saveUsers(users);
 } else {
@@ -1709,40 +1763,56 @@ renderBell();
 /* колокольчик */
 function renderBell() {
 const reqs = getRenameReqs();
+const rreqs = getRegReqs();
 const list = document.getElementById("bellList");
 const badge = document.getElementById("bellBadge");
 
-if (hasRight("canApprove") && reqs.length) {
-  badge.textContent = reqs.length;
-  badge.style.display = "flex";
+const canAppr = hasRight("canApprove");
+if (canAppr && (reqs.length + rreqs.length)) {
+badge.textContent = reqs.length + rreqs.length;
+badge.style.display = "flex";
 } else {
-  badge.style.display = "none";
+badge.style.display = "none";
 }
 
-if (!hasRight("canApprove")) {
-  const mine = reqs.filter(r => r.from === currentUser());
-  list.innerHTML = mine.length
-    ? '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + mine[0].from + ' → ' + mine[0].to + '</span> ждёт решения</div>'
-    : '<div id="bellEmpty">Заявки смотрит администрация 👑🏆🧰🎖🛡🔬</div>';
-  return;
+if (!canAppr) {
+let html = "";
+const mineReg = rreqs.filter(r => r.from.toLowerCase() === (currentUser() || "").toLowerCase());
+if (mineReg.length) html += '<div id="bellEmpty">⏳ Твоя заявка на аккаунт «' + mineReg[mineReg.length - 1].from + '» ждёт одобрения</div>';
+const mineRename = reqs.filter(r => r.from === currentUser());
+if (mineRename.length) html += '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + mineRename[0].from + ' → ' + mineRename[0].to + '</span> ждёт решения</div>';
+list.innerHTML = html || '<div id="bellEmpty">Заявки смотрит администрация 👑🏆🧰🎖🛡🔬</div>';
+return;
 }
-if (!reqs.length) {
-  list.innerHTML = '<div id="bellEmpty">Новых заявок нет 🔕</div>';
-  return;
+if (!reqs.length && !rreqs.length) {
+list.innerHTML = '<div id="bellEmpty">Новых заявок нет 🔕</div>';
+return;
 }
 list.innerHTML = "";
+rreqs.forEach((r, i) => {
+const div = document.createElement("div");
+div.className = "req-item";
+div.innerHTML =
+  '<span class="req-name">🆕 Регистрация: ' + r.from + '</span>' +
+  '<div class="req-btns">' +
+  '<button class="btn-ok" onclick="approveReg(' + i + ')">✅ Одобрить</button>' +
+  '<button class="btn-no" onclick="rejectReg(' + i + ')">❌ Отклонить</button>' +
+  '</div>';
+list.appendChild(div);
+});
 reqs.forEach((r, i) => {
-  const div = document.createElement("div");
-  div.className = "req-item";
-  div.innerHTML =
-    '<span class="req-name">' + r.from + '</span> → <span class="req-name">' + r.to + '</span>' +
-    '<div class="req-btns">' +
-    '<button class="btn-ok" onclick="approveRename(' + i + ')">✅ Разрешить</button>' +
-    '<button class="btn-no" onclick="rejectRename(' + i + ')">❌ Отказать</button>' +
-    '</div>';
-  list.appendChild(div);
+const div = document.createElement("div");
+div.className = "req-item";
+div.innerHTML =
+  '<span class="req-name">' + r.from + '</span> → <span class="req-name">' + r.to + '</span>' +
+  '<div class="req-btns">' +
+  '<button class="btn-ok" onclick="approveRename(' + i + ')">✅ Разрешить</button>' +
+  '<button class="btn-no" onclick="rejectRename(' + i + ')">❌ Отказать</button>' +
+  '</div>';
+list.appendChild(div);
 });
 }
+
 
 document.getElementById("bellBtn").onclick = () => {
 document.getElementById("bellMenu").classList.toggle("open");
