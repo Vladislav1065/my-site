@@ -3033,7 +3033,7 @@ navigator.clipboard.writeText(code).then(() => {
 }
 
 mergeBase();
-/* ===== ОБЛАЧНАЯ БАЗА (JSONBin) ===== */
+/* ===== ОБЛАЧНАЯ БАЗА (JSONBin) v2 — со слиянием ===== */
 const CLOUD_KEY = "$2a$10$b11/i5NZCOvft.61nU9ewOjf1RxhrP2267xicWJ3XyA08vWRwGpTG";
 const CLOUD_BIN = "6b3480eb27a63f3294e22afa";
 function cloudReady() {
@@ -3053,18 +3053,45 @@ try { obj.groups = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch 
 try { obj.updates = JSON.parse(localStorage.getItem("site_updates") || "[]"); } catch (e) {}
 return obj;
 }
+function profParse(s) {
+try { return JSON.parse(s); } catch (e) { return null; }
+}
 let _cloudSaveT = null;
 function cloudSave() {
 if (!cloudReady()) return;
 clearTimeout(_cloudSaveT);
 _cloudSaveT = setTimeout(function () {
-try {
-  fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
-    method: "PUT",
-    headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
-    body: JSON.stringify(cloudCollect())
+fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
+  .then(function (r) { return r.json(); })
+  .then(function (d) {
+    const rec = d && d.record ? d.record : {};
+    const local = cloudCollect();
+    const users = Object.assign({}, rec.users || {}, local.users || {});
+    const groups = Object.assign({}, rec.groups || {}, local.groups || {});
+    const cloudP = rec.profiles || {};
+    const locP = local.profiles || {};
+    const names = {};
+    Object.keys(cloudP).forEach(function (n) { names[n] = 1; });
+    Object.keys(locP).forEach(function (n) { names[n] = 1; });
+    const profiles = {};
+    Object.keys(names).forEach(function (n) {
+      const a = profParse(locP[n]);
+      const b = profParse(cloudP[n]);
+      let pick;
+      if (!b) pick = locP[n];
+      else if (!a) pick = cloudP[n];
+      else pick = ((a._ts || 0) >= (b._ts || 0)) ? locP[n] : cloudP[n];
+      if (pick) profiles[n] = pick;
+    });
+    const lu = local.updates || [];
+    const cu = rec.updates || [];
+    const updates = lu.length >= cu.length ? lu : cu;
+    return fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
+      body: JSON.stringify({ users: users, profiles: profiles, groups: groups, updates: updates })
+    });
   }).catch(function () {});
-} catch (e) {}
 }, 800);
 }
 function cloudLoad(cb) {
@@ -3075,18 +3102,30 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
   const rec = d && d.record ? d.record : {};
   let applied = false;
   try {
-    if (rec.users && Object.keys(rec.users).length && localStorage.getItem(LS_USERS) !== JSON.stringify(rec.users)) {
-      localStorage.setItem(LS_USERS, JSON.stringify(rec.users)); applied = true;
+    if (rec.users && Object.keys(rec.users).length) {
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) {}
+      const merged = Object.assign({}, local, rec.users);
+      localStorage.setItem(LS_USERS, JSON.stringify(merged));
+      applied = true;
     }
     if (rec.profiles) {
       for (const n in rec.profiles) {
-        if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
-          localStorage.setItem("site_profile_" + n, rec.profiles[n]); applied = true;
-        }
+        const key = "site_profile_" + n;
+        const a = profParse(localStorage.getItem(key));
+        const b = profParse(rec.profiles[n]);
+        let need = false;
+        if (!a && b) need = true;
+        else if (a && b && (b._ts || 0) > (a._ts || 0)) need = true;
+        if (need) { localStorage.setItem(key, rec.profiles[n]); applied = true; }
       }
     }
-    if (rec.groups && Object.keys(rec.groups).length && localStorage.getItem(LS_GROUPS) !== JSON.stringify(rec.groups)) {
-      localStorage.setItem(LS_GROUPS, JSON.stringify(rec.groups)); applied = true;
+    if (rec.groups && Object.keys(rec.groups).length) {
+      let local = {};
+      try { local = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) {}
+      const merged = Object.assign({}, local, rec.groups);
+      localStorage.setItem(LS_GROUPS, JSON.stringify(merged));
+      applied = true;
     }
     if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
       localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
@@ -3101,7 +3140,15 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
 ["saveUsers", "saveProfile", "saveGroupsDB", "saveUpdatesDB", "saveGroupMsgs"].forEach(function (name) {
 if (typeof window[name] === "function") {
   const f = window[name];
-  window[name] = function () { const r = f.apply(this, arguments); cloudSave(); return r; };
+  window[name] = function () {
+    const args = arguments;
+    try {
+      if (name === "saveProfile" && args[0] && args[1] && typeof args[1] === "object") args[1]._ts = Date.now();
+    } catch (e) {}
+    const r = f.apply(this, args);
+    cloudSave();
+    return r;
+  };
 }
 });
 })();
