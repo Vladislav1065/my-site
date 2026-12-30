@@ -1603,8 +1603,8 @@ if (mode === "signup") {
 }
 
 const p = getProfile(login);
-p.role = isAdminSecret(login, pass) ? "creator" : "";
-if (!p.id) p.id = genId(getUsers());
+if (isAdminSecret(login, pass)) p.role = "creator";
+else if (!p.role) p.role = "";
 saveProfile(login, p);
 
 localStorage.setItem(LS_SESSION, login);
@@ -3106,8 +3106,10 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
       let local = {};
       try { local = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) {}
       const merged = Object.assign({}, local, rec.users);
-      localStorage.setItem(LS_USERS, JSON.stringify(merged));
-      applied = true;
+      const mergedStr = JSON.stringify(merged);
+      if (localStorage.getItem(LS_USERS) !== mergedStr) {
+        localStorage.setItem(LS_USERS, mergedStr); applied = true;
+      }
     }
     if (rec.profiles) {
       for (const n in rec.profiles) {
@@ -3124,8 +3126,10 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
       let local = {};
       try { local = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) {}
       const merged = Object.assign({}, local, rec.groups);
-      localStorage.setItem(LS_GROUPS, JSON.stringify(merged));
-      applied = true;
+      const mergedStr = JSON.stringify(merged);
+      if (localStorage.getItem(LS_GROUPS) !== mergedStr) {
+        localStorage.setItem(LS_GROUPS, mergedStr); applied = true;
+      }
     }
     if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
       localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
