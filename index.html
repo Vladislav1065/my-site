@@ -3463,7 +3463,10 @@ fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Ma
 })
 .catch(function () {});
 }, 60000);
+
+refreshAll();
 applySiteLock();
 </script>
 </body>
 </html>
+
