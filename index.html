@@ -6099,7 +6099,7 @@ const GROUPS = [
 ];
 
 /* значки старых кнопок, которые прячем — они открываются из меню */
-const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "⚖️", "📋", "🎵", "🚧", "🔒", "🔴", "🟢"];
+const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "⚖️", "📋", "🎵", "❓", "?"];
 
 function findBtn(emo) {
   const all = document.querySelectorAll("button");
@@ -6114,13 +6114,16 @@ function findBtn(emo) {
 /* кнопки, которые НЕ прячем (впиши сюда эмодзи, если что-то нужное пропадёт) */
 const KEEP_EMO = [];
 
+function hideEl(el) { el.dataset.hubHidden = "1"; el.style.opacity = "0"; el.style.pointerEvents = "none"; }
 function hideOld() {
   document.querySelectorAll("button").forEach(function (b) {
     if (b === hub) return;
-    const t = (b.textContent || "").trim();
-    if (HIDE_EMO.indexOf(t) < 0) return;
     const cs = getComputedStyle(b);
-    if (cs.position === "fixed") { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
+    if (cs.position !== "fixed") return;
+    const t = (b.textContent || "").trim();
+    const all = t + " " + (b.title || "");
+    if (HIDE_EMO.indexOf(t) >= 0) { hideEl(b); return; }
+    if (/техработ|заблокир|открыть сайт|останов/i.test(all)) { hideEl(b); return; }
   });
 }
 
