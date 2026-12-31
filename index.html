@@ -4701,7 +4701,9 @@ logBtn.title = "Журнал логов";
 Object.assign(logBtn.style, { position: "fixed", left: "16px", bottom: "172px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#4d3b2b", color: "#fff", fontSize: "18px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit", display: "none" });
 document.body.appendChild(logBtn);
 function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
-
+function staffCheck() {
+try { const p = JSON.parse(localStorage.getItem("site_profile_" + me()) || "null"); return p && (typeof p.rank === "number" ? p.rank : 0) >= 1; } catch (e) { return false; }
+}
 let ov = null;
 function closeLog() { if (ov) { ov.remove(); ov = null; } }
 let filter = "all";
@@ -5767,7 +5769,7 @@ bBtn.onclick = function () {
 
 /* ===== ПАТЧ: Официальный бот — приветствия, роли, письма, новости ===== */
 (function () {
-const BOT_NAME = "Официальный бот";
+const BOT_NAME = "Официальное уведомление";
 const BOT_AV = "📣";
 const OFF_KEY = "site_offmsgs";
 const NEWS_KEY = "site_news";
@@ -5908,17 +5910,47 @@ function render() {
   p.querySelector("#oX").onclick = closeO;
 
   if (tab === "news") {
+    if (boss) {
+      const form = document.createElement("div");
+      form.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-bottom:10px";
+      form.innerHTML = '<div style="font-weight:600;margin-bottom:6px">📰 Новая новость для всех участников</div>';
+      const it = document.createElement("input");
+      it.placeholder = "Заголовок, например: Поздравляю вас с 31-м декабря 2026 года!";
+      it.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+      const ta2 = document.createElement("textarea");
+      ta2.placeholder = "Текст новости…";
+      ta2.style.cssText = "width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+      const nres = document.createElement("div");
+      const nbtn = document.createElement("button");
+      nbtn.textContent = "📢 Опубликовать всем";
+      nbtn.style.cssText = "margin-top:8px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+      nbtn.onclick = function () {
+        const tt = it.value.trim(), tx = ta2.value.trim();
+        if (!tt || !tx) { nres.innerHTML = '<div style="color:#ff9b9b;margin-top:6px">Заполни заголовок и текст.</div>'; return; }
+        const l = news(); l.push({ t: Date.now(), title: tt, text: tx }); saveNews(l);
+        reply("all", "📰 Новая новость: <b>" + esc(tt) + "</b>\n" + esc(tx));
+        if (window.botNotify) allProfiles().forEach(nk => botNotify(nk, "📰 " + tt + " — читайте в «Официальном уведомлении»."));
+        if (typeof siteLog === "function") siteLog("bot", "📰 Новость опубликована: " + tt);
+        nres.innerHTML = '<div style="color:#9be8b0;margin-top:6px">✔ Опубликовано — увидят все участники.</div>';
+        it.value = ""; ta2.value = "";
+        setTimeout(render, 100);
+      };
+      form.appendChild(it); form.appendChild(ta2); form.appendChild(nbtn); form.appendChild(nres);
+      body.appendChild(form);
+    }
     const l = news().slice().reverse();
-    if (!l.length) body.innerHTML = '<div style="opacity:.7">Новостей пока нет 📰</div>';
+    if (!l.length) body.insertAdjacentHTML("beforeend", '<div style="opacity:.7">Новостей пока нет 📰</div>');
     l.forEach(x => {
       const r = document.createElement("div");
       r.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-top:8px";
-      r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:4px">' + BOT_AV + " " + esc(x.title) + " · " + fmt(x.t) + '</div>' +
+      r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:4px">📰 ' + fmt(x.t) + '</div>' +
         '<div style="font-weight:700;font-size:15px;margin-bottom:4px">' + esc(x.title) + '</div>' +
         '<div style="font-size:14px;opacity:.9;white-space:pre-wrap">' + esc(x.text) + '</div>';
       body.appendChild(r);
     });
-  } else if (tab === "mail") {
+  }
+
+ else if (tab === "mail") {
     const lr = parseInt(localStorage.getItem(readKey(n)) || "0", 10) || 0;
     const list = msgs().filter(m => m.to === n || m.to === "all").slice().reverse().slice(0, 50);
     if (!list.length) body.innerHTML = '<div style="opacity:.7">Писем пока нет 📭</div>';
@@ -5995,16 +6027,17 @@ const GROUPS = [
   { name: "👤 Профиль и общение", rows: [
     { emo: "👤", title: "Мой профиль", desc: "Обложка, аватар, баланс, возраст и соцсети", act: function () { if (window.openProfile) window.openProfile(me()); else alert("Профиль недоступен."); } },
     { emo: "🤖", title: "My Seed — почта бота", desc: "Личные письма от бота и рассылки создателя", btn: "🤖" },
-    { emo: "📣", title: "Официальный бот", desc: "Новости сайта и письма от администрации", btn: "📣" }
+    { emo: "📣", title: "Официальное уведомление", desc: "Новости сайта и сообщения от администрации", btn: "📣" }
   ]},
   { name: "💰 Деньги", rows: [
     { emo: "💰", title: "Кошелёк", desc: "Баланс 🪙, история операций и ежедневный бонус", btn: "💰" },
     { emo: "🏦", title: "Банк", desc: "Магазин: тег, радужный ник, смена ника", btn: "🏦" }
   ]},
   { name: "🛡 Помощь и порядок", rows: [
-    { emo: "⚠️", title: "Пожаловаться", desc: "Отправить жалобу на игрока модерации", btn: "⚠️" },
-    { emo: "❓", title: "Помощь", desc: "Как всё устроено: профиль, банк, монеты, жалобы", act: function () { openHelp(); } }
-  ]},
+  { emo: "⚠️", title: "Пожаловаться", desc: "Отправить жалобу на игрока модерации", btn: "⚠️" },
+  { emo: "⚖️", title: "Ответы на жалобы", desc: "Рассмотреть жалобу и отправить решение автору", staff: true, act: function () { if (window.openRepDesk) openRepDesk(); } },
+  { emo: "❓", title: "Помощь", desc: "Как всё устроено: профиль, банк, монеты, жалобы", act: function () { openHelp(); } }
+]},
   { name: "🎵 Развлечения", rows: [
     { emo: "🎵", title: "Музыка", desc: "Плеер и треки сайта", btn: "🎵" }
   ]},
@@ -6033,12 +6066,26 @@ function findBtn(emo) {
 const KEEP_EMO = [];
 
 function hideOld() {
-  document.querySelectorAll("button").forEach(function (b) {
-    if (b === hub) return;
-    const t = (b.textContent || "").trim();
+  document.querySelectorAll("button, div, span, a").forEach(function (el) {
+    if (el === hub) return;
+    if (el.dataset && el.dataset.hubHidden) return;
+    const cs = getComputedStyle(el);
+    if (cs.position !== "fixed") return;
+    const t = (el.textContent || "").trim();
     if (KEEP_EMO.indexOf(t) >= 0) return;
-    const cs = getComputedStyle(b);
-    if (cs.position === "fixed") { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
+    /* левая колонка кнопок (наши) */
+    const isLeft = cs.left !== "auto" && parseInt(cs.left, 10) >= 0 && parseInt(cs.left, 10) <= 60;
+    /* правый нижний угол — кнопки техработ и блокировки */
+    const isRightBottom = cs.right !== "auto" && parseInt(cs.right, 10) >= 0 && parseInt(cs.right, 10) <= 60 &&
+      parseInt(cs.bottom, 10) >= 0 && parseInt(cs.bottom, 10) <= 140;
+    /* не трогаем полноэкранные слои: техработы, блокировку, модалки */
+    const isFull = el.offsetWidth >= window.innerWidth * 0.8;
+    if (isFull) return;
+    if (isLeft || isRightBottom) {
+      el.dataset.hubHidden = "1";
+      el.style.opacity = "0";
+      el.style.pointerEvents = "none";
+    }
   });
 }
 
@@ -6118,6 +6165,7 @@ hub.onclick = function () {
     first = false;
     p.insertAdjacentHTML("beforeend", '<div style="font-size:12px;opacity:.6;font-weight:700;letter-spacing:.5px;margin-bottom:4px">' + esc(g.name) + '</div>');
     g.rows.forEach(r => {
+            if (r.staff && !staffCheck()) return;
       const row = document.createElement("div");
       row.style.cssText = "display:flex;align-items:center;gap:12px;padding:10px;background:#20242f;border-radius:12px;margin-top:6px;cursor:pointer";
       row.onmouseenter = function () { row.style.background = "#262c39"; };
@@ -6134,6 +6182,102 @@ hub.onclick = function () {
       };
       p.appendChild(row);
     });
+  });
+  ov.appendChild(p);
+};
+})();
+
+/* ===== ПАТЧ: Служебные уведомления в почту My Seed ===== */
+window.botNotify = function (to, text) {
+try {
+  const l = JSON.parse(localStorage.getItem("site_botmsgs") || "[]");
+  l.push({ t: Date.now(), to: to, from: "bot", text: text });
+  localStorage.setItem("site_botmsgs", JSON.stringify(l.slice(-300)));
+  if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+} catch (e) {}
+};
+
+/* ===== ПАТЧ: Ответы на жалобы — рабочее место модерации ===== */
+(function () {
+const REP_KEY = "site_report_replies";
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function rankOf(n) { const p = profOf(n); return p && typeof p.rank === "number" ? p.rank : 0; }
+function repList() { try { return JSON.parse(localStorage.getItem("site_reports") || "[]"); } catch (e) { return []; } }
+function replies() { try { return JSON.parse(localStorage.getItem(REP_KEY) || "[]"); } catch (e) { return []; } }
+function saveR(l) { localStorage.setItem(REP_KEY, JSON.stringify(l.slice(-200))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function allStaff() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p && typeof p.rank === "number" && p.rank >= 1) out.push(k.slice(13)); } catch (e) {}
+    }
+  }
+  return out;
+}
+function fmt(t) { try { return new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+
+/* служебное уведомление персоналу о новой жалобе */
+let repSeen = 0;
+try { repSeen = parseInt(localStorage.getItem("site_repnotify_seen") || "0", 10) || 0; } catch (e) {}
+setInterval(function () {
+  let maxT = repSeen, any = false;
+  repList().forEach(r => { if ((r.t || 0) > repSeen) { any = true; maxT = Math.max(maxT, r.t || 0); } });
+  if (any) {
+    repSeen = maxT;
+    localStorage.setItem("site_repnotify_seen", String(repSeen));
+    if (window.botNotify) allStaff().forEach(st => botNotify(st, "⚖️ Новая жалоба на сайте. Откройте меню 🧭 → «Ответы на жалобы»."));
+  }
+}, 5000);
+
+window.openRepDesk = function () {
+  const n = me();
+  if (rankOf(n) < 1) { alert("Раздел доступен хелперам, модераторам и администраторам."); return; }
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(540px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+    '<b style="font-size:17px">⚖️ Ответы на жалобы</b>' +
+    '<button id="rdX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+  p.querySelector("#rdX").onclick = () => ov.remove();
+  const rs = repList().slice().reverse().slice(0, 40);
+  if (!rs.length) p.insertAdjacentHTML("beforeend", '<div style="opacity:.7">Жалоб пока нет 📭</div>');
+  const rr = replies();
+  rs.forEach(r => {
+    const answered = rr.find(a => a.repT === r.t && a.by === r.by);
+    const card = document.createElement("div");
+    card.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-top:8px";
+    card.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:4px">⚠️ Жалоба от ' + esc(r.by) + ' на игрока ' + esc(r.nick) + ' · ' + fmt(r.t) + '</div>' +
+      '<div style="font-size:14px;opacity:.9;white-space:pre-wrap">' + esc(r.text || r.msg || r.reason || "—") + '</div>';
+    if (answered) {
+      card.insertAdjacentHTML("beforeend", '<div style="margin-top:8px;background:#1f2a22;border:1px solid #2b4d3b;border-radius:10px;padding:10px;font-size:13px">' +
+        '<div style="opacity:.7;margin-bottom:3px">✔ Решение отправлено · ' + esc(answered.admin || "администрация") + ' · ' + fmt(answered.t) + '</div>' + esc(answered.text) + '</div>');
+    } else {
+      const ta = document.createElement("textarea");
+      ta.placeholder = "Решение по жалобе: что сделано, предупреждение, бан и т. д.";
+      ta.style.cssText = "width:100%;box-sizing:border-box;min-height:60px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+      const go = document.createElement("button");
+      go.textContent = "📨 Отправить решение автору жалобы";
+      go.style.cssText = "margin-top:6px;width:100%;padding:10px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+      go.onclick = function () {
+        const t = ta.value.trim();
+        if (!t) { alert("Напиши решение."); return; }
+        const l = replies();
+        l.push({ t: Date.now(), repT: r.t, by: r.by, nick: r.nick, text: t.slice(0, 500), admin: n });
+        saveR(l);
+        if (window.botNotify) botNotify(r.by, "⚖️ Решение по вашей жалобе на «" + r.nick + "»: " + t);
+        if (typeof siteLog === "function") siteLog("staff", "⚖️ Решение по жалобе (" + r.by + " → " + r.nick + "): " + n);
+        ov.remove();
+        window.openRepDesk();
+      };
+      card.appendChild(ta); card.appendChild(go);
+    }
+    p.appendChild(card);
   });
   ov.appendChild(p);
 };
@@ -6172,16 +6316,16 @@ try {
       localStorage.setItem("site_regreqs", JSON.stringify(merged)); changed = true;
     }
   }
-  if (rec.reports && rec.reports.length) {
-    const old = JSON.parse(localStorage.getItem("site_reports") || "[]");
-    const seen = {}; const out = [];
-    old.concat(rec.reports).forEach(function (x) {
-      const k = x.t + "|" + x.by + "|" + x.nick;
-      if (!seen[k]) { seen[k] = 1; out.push(x); }
-    });
-    out.sort(function (a, b) { return a.t - b.t; });
-    localStorage.setItem("site_reports", JSON.stringify(out)); changed = true;
-  }
+  if (rec.replies && rec.replies.length) {
+  const old = JSON.parse(localStorage.getItem("site_report_replies") || "[]");
+  const seen = {}; const out = [];
+  old.concat(rec.replies).forEach(function (x) {
+    const k = (x.t || 0) + "|" + (x.by || "") + "|" + (x.repT || 0);
+    if (!seen[k]) { seen[k] = 1; out.push(x); }
+  });
+  out.sort(function (a, b) { return a.t - b.t; });
+  localStorage.setItem("site_report_replies", JSON.stringify(out)); changed = true;
+}
   if (rec.logs && rec.logs.length) {
     const old = JSON.parse(localStorage.getItem("site_logs") || "[]");
     const seen = {}; const out = [];
