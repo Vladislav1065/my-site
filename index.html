@@ -4957,6 +4957,286 @@ function openMod() {
 modBtn.onclick = openMod;
 })();
 
+/* ===== ПАТЧ: СТОРОЖ — права создателя только у владельца сайта ===== */
+(function () {
+const CREATOR_NICK = "Vladislav"; /* ← впиши сюда СВОЙ точный ник на сайте */
+
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function saveP(n, p) { localStorage.setItem("site_profile_" + n, JSON.stringify(p)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+
+function sweep() {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || k.indexOf("site_profile_") !== 0) continue;
+    const nick = k.slice(13);
+    if (nick === CREATOR_NICK) continue;
+    const p = profOf(nick);
+    if (!p) continue;
+    const tooHigh = (p.rank >= 4) || p.role === "creator" || p.isCreator === true || p.tag === "Создатель" || p.tag === "Owner";
+    if (tooHigh) {
+      p.rank = 1; p.role = "user"; p.tag = ""; p.prefix = ""; delete p.isCreator;
+      if (p.dia && p.dia.indexOf("C-") === 0) p.dia = "U-" + p.dia.slice(2);
+      saveP(nick, p);
+      if (typeof siteLog === "function") siteLog("role", "🛡 СТОРОЖ: срезаны права создателя у " + nick + " → участник");
+    }
+  }
+}
+sweep();
+setInterval(sweep, 5000);
+})();
+
+/* ===== ПАТЧ: Личный бот создателя — My Seed ===== */
+(function () {
+const BOT_NAME = "My Seed"; /* ← имя бота, как его видят участники */
+const BOT_KEY = "site_botmsgs";
+const BOT_AVATAR = "🤖";
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function allProfiles() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
+    }
+  }
+  return out;
+}
+function diaOf(p) {
+  const c = p.dia || p.uid || p.ID || p.id;
+  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+function findPlayer(q) {
+  q = (q || "").trim().toLowerCase(); if (!q) return null;
+  let hit = allProfiles().find(x => diaOf(x.p).toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase().indexOf(q) >= 0);
+  return hit || null;
+}
+function msgs() { try { return JSON.parse(localStorage.getItem(BOT_KEY) || "[]"); } catch (e) { return []; } }
+function saveM(l) { localStorage.setItem(BOT_KEY, JSON.stringify(l.slice(-300))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function readKey(n) { return "site_botread_" + n; }
+function lastRead(n) { return parseInt(localStorage.getItem(readKey(n)) || "0", 10) || 0; }
+function forMe(m, n) { return m.to === "all" || m.to === n; }
+function unread(n) { return msgs().filter(m => forMe(m, n) && m.t > lastRead(n)).length; }
+
+/* ---------- приветствие новичка от бота ---------- */
+let lastUsers = "";
+setInterval(function () {
+  try {
+    const u = localStorage.getItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users") || "{}";
+    if (lastUsers && u !== lastUsers) {
+      const old = JSON.parse(lastUsers), nu = JSON.parse(u);
+      Object.keys(nu).forEach(n => {
+        if (!old[n] && n !== me()) {
+          const l = msgs();
+          l.push({ t: Date.now(), to: n, text: "Привет, " + n + "! Добро пожаловать на сайт 🎉 Я бот " + BOT_NAME + ". Если будут вопросы — пиши хелперам через «?», а баги можно отправить кнопкой ⚠️." });
+          saveM(l);
+          if (typeof siteLog === "function") siteLog("bot", "🤖 Приветствие новичку: " + n);
+        }
+      });
+    }
+    lastUsers = u;
+  } catch (e) {}
+}, 5000);
+
+/* ---------- кнопка 🤖 ---------- */
+const botBtn = document.createElement("button");
+botBtn.textContent = BOT_AVATAR;
+botBtn.title = BOT_NAME + " — почта бота";
+botBtn.style.cssText = "position:fixed;left:16px;bottom:328px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#2b4d3b;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit";
+const bBadge = document.createElement("span");
+bBadge.style.cssText = "position:absolute;top:-4px;right:-4px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 5px;display:none";
+botBtn.appendChild(bBadge);
+function refreshBadge() {
+  const n = me();
+  if (!n) { botBtn.style.display = "none"; return; }
+  botBtn.style.display = "block";
+  const u = unread(n);
+  bBadge.style.display = u ? "block" : "none";
+  bBadge.textContent = u;
+}
+setInterval(refreshBadge, 3000);
+refreshBadge();
+})();   /* ← ЭТУ СТРОКУ ДОБАВЛЯЕМ — закрывает патч бота */
+
+/* ===== ПАТЧ: Подвал — соглашение, правила, обновления (редактор), контакты ===== */
+(function () {
+/* стартовый список — автоматически переносится в базу при первом запуске */
+const DEFAULT_UPDATES = [
+  { v: "1.7", date: "31.12.2026", title: "Правила, соглашение и контакты", items: ["Пользовательское соглашение со списком правил", "Контакты разработчиков в подвале сайта"] },
+  { v: "1.6", date: "31.12.2026", title: "Личный бот My Seed", items: ["Почта бота для всех участников", "Рассылка сообщений от имени бота (только создатель)", "Приветствие каждому новичку"] },
+  { v: "1.5", date: "31.12.2026", title: "Жалобы и модерация", items: ["Кнопка «Пожаловаться» у всех участников", "Панель жалоб для администрации", "Бан прямо из жалобы"] },
+  { v: "1.4", date: "30.12.2026", title: "Бан, ЧС и журнал логов", items: ["Бан аккаунта и полный чёрный список — отдельно", "Журнал логов с хранением 3 дня", "Настройки сайта: должности и права"] },
+  { v: "1.3", date: "30.12.2026", title: "Облачная синхронизация v2", items: ["Синхронизация аккаунтов, групп и заявок между устройствами"] },
+  { v: "1.0", date: "29.12.2026", title: "Рождение сайта", items: ["Регистрация и профили", "Группы и чаты", "Музыка, снежинки, колокольчик"] }
+];
+const DEFAULT_NEXT = "Тикеты хелперов в облаке\nУведомления хелперам о новых вопросах\nСистема друзей";
+
+const KEY = "site_changelog";
+const NEXT_KEY = "site_changelog_next";
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function getLog() {
+  try { const l = JSON.parse(localStorage.getItem(KEY) || "null"); if (Array.isArray(l) && l.length) return l; } catch (e) {}
+  localStorage.setItem(KEY, JSON.stringify(DEFAULT_UPDATES));
+  localStorage.setItem(NEXT_KEY, DEFAULT_NEXT);
+  return DEFAULT_UPDATES.slice();
+}
+function getNext() { return localStorage.getItem(NEXT_KEY) || DEFAULT_NEXT; }
+function saveLog(l) { localStorage.setItem(KEY, JSON.stringify(l)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } if (typeof siteLog === "function") siteLog("upd", "🆕 Изменён список обновлений: " + (me() || "?")); }
+function saveNext(t) { localStorage.setItem(NEXT_KEY, t); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+
+/* ---------- редактор обновлений ---------- */
+let editOv = null;
+function openEditor(idx) {
+  const list = getLog();
+  const cur = idx >= 0 && idx < list.length ? list[idx] : null;
+  editOv = document.createElement("div");
+  editOv.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10080;display:flex;align-items:center;justify-content:center";
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(480px,92vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  p.innerHTML = '<div style="font-weight:700;font-size:17px;margin-bottom:10px">' + (cur ? "✎ Редактировать v" + esc(cur.v) : "➕ Новое обновление") + '</div>';
+  const mk = (ph, val) => {
+    const i = document.createElement("input");
+    i.placeholder = ph; i.value = val || "";
+    i.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px";
+    p.appendChild(i); return i;
+  };
+  const iV = mk("Версия, например 1.8", cur ? cur.v : "");
+  const iT = mk("Название обновления", cur ? cur.title : "");
+  const ta = document.createElement("textarea");
+  ta.placeholder = "Что добавлено — каждый пункт с новой строки";
+  ta.value = cur ? cur.items.join("\n") : "";
+  ta.style.cssText = "width:100%;box-sizing:border-box;min-height:90px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+  p.appendChild(ta);
+  const dIn = mk("Дата (ДД.ММ.ГГГГ), пусто = сегодня", cur ? cur.date : "");
+  const nTa = document.createElement("textarea");
+  nTa.placeholder = "В разработке (каждый пункт с новой строки)";
+  nTa.value = getNext();
+  nTa.style.cssText = "width:100%;box-sizing:border-box;min-height:60px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+  p.appendChild(nTa);
+  const res = document.createElement("div"); p.appendChild(res);
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:10px";
+  const bOk = document.createElement("button");
+  bOk.textContent = "✔ Сохранить";
+  bOk.style.cssText = "flex:1;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  const bX = document.createElement("button");
+  bX.textContent = "Отмена";
+  bX.style.cssText = "padding:11px 16px;border:none;border-radius:10px;background:#232733;color:#eee;cursor:pointer";
+  row.appendChild(bOk); row.appendChild(bX); p.appendChild(row);
+  bX.onclick = () => editOv.remove();
+  bOk.onclick = function () {
+    const v = iV.value.trim(), t = iT.value.trim();
+    if (!v || !t) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Заполни версию и название.</div>'; return; }
+    const items = ta.value.split("\n").map(x => x.trim()).filter(Boolean);
+    const date = dIn.value.trim() || new Date().toLocaleDateString("ru-RU");
+    const entry = { v: v, date: date, title: t, items: items };
+    const l = getLog();
+    if (cur) { const i = l.findIndex(x => x.v === cur.v && x.title === cur.title); if (i >= 0) l[i] = entry; else l.unshift(entry); }
+    else l.unshift(entry);
+    saveLog(l); saveNext(nTa.value);
+    editOv.remove(); rebuild();
+  };
+  editOv.appendChild(p);
+  document.body.appendChild(editOv);
+  editOv.onclick = e => { if (e.target === editOv) editOv.remove(); };
+}
+
+/* ---------- подвал ---------- */
+function build() {
+  let footer = document.getElementById("siteContactsFooter");
+  if (footer) return;
+  footer = document.createElement("footer");
+  footer.id = "siteContactsFooter";
+  footer.style.cssText = "width:100%;box-sizing:border-box;margin-top:40px;padding:24px 16px;background:#151920;border-top:1px solid #2a3140;color:#cfd6e0;font-family:inherit";
+  footer.innerHTML = '<div style="max-width:900px;margin:0 auto"><div id="ftrUpdates"></div><div id="ftrContacts"></div><div style="font-size:12px;opacity:.55;margin-top:16px">© 2027 · Сайт работает на энтузиазме и генеративном ИИ 🎄</div></div>';
+  document.body.appendChild(footer);
+  rebuild();
+}
+
+function rebuild() {
+  const up = document.getElementById("ftrUpdates");
+  if (!up) return;
+  const list = getLog();
+  let html = '<details style="background:#1c212b;border:1px solid #2a3140;border-radius:14px;padding:0;overflow:hidden">' +
+    '<summary style="cursor:pointer;padding:14px;font-weight:700;font-size:16px;list-style:none;user-select:none">📜 Пользовательское соглашение <span style="display:inline-block;transition:transform .2s">▼</span></summary>' +
+    '<div style="padding:0 14px 14px;font-size:13px;opacity:.9"><div style="opacity:.75;margin-bottom:10px">Регистрируясь и пользуясь сайтом, ты соглашаешься соблюдать эти правила.</div>' +
+    '<div style="opacity:.6">Полный список правил — в блоке ниже и у администрации сайта.</div></div></details>';
+
+  html += '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:22px">' +
+    '<div style="font-weight:700;font-size:16px">🆕 Обновления сайта</div>';
+  if (isCreatorOnly()) html += '<button id="updAdd" style="padding:7px 14px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer;font-size:13px">➕ Добавить обновление</button>';
+  html += '</div>';
+  html += '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">' +
+    '<span style="background:#2b6cb0;color:#fff;border-radius:9px;padding:4px 12px;font-size:13px;font-weight:700">Текущая: v' + esc(list[0].v) + '</span>' +
+    '<span style="background:#232936;border:1px solid #2a3140;border-radius:9px;padding:4px 12px;font-size:13px">Всего обновлений: ' + list.length + '</span>' +
+    '<span style="background:#232936;border:1px solid #2a3140;border-radius:9px;padding:4px 12px;font-size:13px">Дата: ' + esc(list[0].date) + '</span></div>';
+  const nextLines = getNext().split("\n").map(x => x.trim()).filter(Boolean);
+  if (nextLines.length) html += '<div style="font-size:13px;opacity:.75;margin-top:8px">🚧 В разработке: ' + nextLines.map(esc).join(" · ") + '</div>';
+  list.forEach((u, idx) => {
+    html += '<div style="background:#1c212b;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-top:8px">' +
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="color:#8ab4ff">v' + esc(u.v) + '</b>' +
+      '<span style="font-size:12px;opacity:.7">' + esc(u.date) + '</span><b>' + esc(u.title) + '</b>';
+    if (isCreatorOnly()) html += '<span style="margin-left:auto;display:flex;gap:6px">' +
+      '<button data-edit="' + idx + '" style="padding:4px 9px;border:none;border-radius:8px;background:#232733;color:#8ab4ff;cursor:pointer">✎</button>' +
+      '<button data-del="' + idx + '" style="padding:4px 9px;border:none;border-radius:8px;background:#3a2b2b;color:#ffb3b3;cursor:pointer">✕</button></span>';
+    html += '</div><div style="font-size:13px;opacity:.85;margin-top:4px">' + u.items.map(esc).join(" · ") + '</div></div>';
+  });
+  up.innerHTML = html;
+
+  const addB = up.querySelector("#updAdd");
+  if (addB) addB.onclick = () => openEditor(-1);
+  up.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => openEditor(parseInt(b.getAttribute("data-edit"), 10)));
+  up.querySelectorAll("[data-del]").forEach(b => b.onclick = function () {
+    const i = parseInt(this.getAttribute("data-del"), 10);
+    if (!confirm("Удалить обновление v" + getLog()[i].v + "?")) return;
+    const l = getLog(); l.splice(i, 1); saveLog(l); rebuild();
+  });
+
+  const det = up.querySelector("details"), arw = up.querySelector("summary span");
+  if (det && arw) det.addEventListener("toggle", function () { arw.style.transform = det.open ? "rotate(180deg)" : ""; });
+
+  /* --- контакты (как раньше) --- */
+  const CONTACTS = window.__SITE_CONTACTS__ || [
+    { name: "Владислав", role: "Создатель сайта", dia: "C-001",
+      links: [
+        { label: "VK", url: "https://vk.com/тут_впиши_свой_профиль", icon: "🟦" },
+        { label: "Telegram", url: "https://t.me/тут_впиши_свой_телеграм", icon: "✈️" },
+        { label: "GitHub", url: "https://github.com/vladislav1065", icon: "🐙" }
+      ] }
+  ];
+  const ct = document.getElementById("ftrContacts");
+  let chtml = '<div style="font-weight:700;font-size:16px;margin:22px 0 4px">📞 Контакты разработчиков</div>' +
+    '<div style="font-size:13px;opacity:.75;margin-bottom:14px">Нашёл баг или есть идея для сайта? Напиши одному из нас напрямую.</div>' +
+    '<div style="display:flex;gap:12px;flex-wrap:wrap">';
+  CONTACTS.forEach(c => {
+    chtml += '<div style="flex:1;min-width:240px;background:#1c212b;border:1px solid #2a3140;border-radius:14px;padding:14px">' +
+      '<div style="display:flex;align-items:center;gap:10px">' +
+      '<div style="width:40px;height:40px;border-radius:50%;background:#2b3b4d;display:flex;align-items:center;justify-content:center;font-size:18px">👤</div>' +
+      '<div><b>' + esc(c.name) + '</b><div style="font-size:12px;opacity:.75">' + esc(c.role) + (c.dia ? " · " + esc(c.dia) : "") + '</div></div></div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">';
+    c.links.forEach(l => {
+      chtml += '<a href="' + esc(l.url) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:7px 13px;border-radius:9px;background:#2b6cb0;color:#fff;font-size:13px">' + l.icon + " " + esc(l.label) + '</a>';
+    });
+    chtml += '</div></div>';
+  });
+  chtml += '</div>';
+  ct.innerHTML = chtml;
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);
+else build();
+const mo = new MutationObserver(function () { build(); });
+mo.observe(document.body, { childList: true });
+setInterval(build, 5000);
+})();
+
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками, могилками, жалобами и логами) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
