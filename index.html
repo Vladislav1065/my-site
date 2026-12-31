@@ -1760,66 +1760,149 @@ refreshAll();
 renderBell();
 }
 
-/* колокольчик */
-function renderBell() {
-const reqs = getRenameReqs();
-const rreqs = getRegReqs();
-const list = document.getElementById("bellList");
-const badge = document.getElementById("bellBadge");
+/* ===== КОЛОКОЛЬЧИК v2.1: заявки + непрочитанные ЛС, группы, каналы, бот, система ===== */
+(function () {
+function escHtml(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function short(s) { s = String(s).split("\n")[0]; return s.length > 60 ? s.slice(0, 60) + "…" : s; }
 
-const canAppr = hasRight("canApprove");
-if (canAppr && (reqs.length + rreqs.length)) {
-badge.textContent = reqs.length + rreqs.length;
-badge.style.display = "flex";
-} else {
-badge.style.display = "none";
+function collectBell() {
+  const me = currentUser(); if (!me) return [];
+  const out = [];
+  const seen = getSeen(me);
+  const personal = Object.keys(getUsers()).filter(n => n !== me)
+    .map(n => ({ key: n, title: n, open: () => openDialog(n) }));
+  personal.push({ key: SYS_NICK, title: "⚙️ Система My Side", open: () => openDialog(SYS_NICK) });
+  if (typeof isCreator === "function" && isCreator()) {
+    const bk = botKeyOf(me);
+    personal.push({ key: bk, title: "🤖 " + ((getBot(me) && getBot(me).name) || "Бот"), open: () => openBotChat() });
+  }
+  personal.forEach(p => {
+    const cnt = unreadCount(me, p.key);
+    if (!cnt) return;
+    const msgs = getDialog(me, p.key).filter(m => m.from !== me && m.time > (seen[p.key] || 0));
+    const last = msgs[msgs.length - 1];
+    out.push({
+      kind: "dm", title: p.title,
+      from: last ? msgFromName(last.from) : p.title,
+      text: last ? last.text : "", time: last ? last.time : 0, unread: cnt, open: p.open
+    });
+  });
+  Object.entries(groupsDB()).forEach(([id, g]) => {
+    if (!g.members.includes(me)) return;
+    const cnt = unreadCount(me, id);
+    if (!cnt) return;
+    const msgs = getGroupMsgs(id).filter(m => m.from !== me && m.time > (seen[id] || 0));
+    const last = msgs[msgs.length - 1];
+    out.push({
+      kind: "group", title: (g.type === "channel" ? "📢 " : "👥 ") + g.name,
+      from: last ? msgFromName(last.from) : g.name,
+      text: last ? last.text : "", time: last ? last.time : 0, unread: cnt, open: () => openGroup(id)
+    });
+  });
+  out.sort((a, b) => b.time - a.time);
+  return out;
 }
 
-if (!canAppr) {
-let html = "";
-const mineReg = rreqs.filter(r => r.from.toLowerCase() === (currentUser() || "").toLowerCase());
-if (mineReg.length) html += '<div id="bellEmpty">⏳ Твоя заявка на аккаунт «' + mineReg[mineReg.length - 1].from + '» ждёт одобрения</div>';
-const mineRename = reqs.filter(r => r.from === currentUser());
-if (mineRename.length) html += '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + mineRename[0].from + ' → ' + mineRename[0].to + '</span> ждёт решения</div>';
-list.innerHTML = html || '<div id="bellEmpty">Заявки смотрит администрация 👑🏆🧰🎖🛡🔬</div>';
-return;
-}
-if (!reqs.length && !rreqs.length) {
-list.innerHTML = '<div id="bellEmpty">Новых заявок нет 🔕</div>';
-return;
-}
-list.innerHTML = "";
-rreqs.forEach((r, i) => {
-const div = document.createElement("div");
-div.className = "req-item";
-div.innerHTML =
-  '<span class="req-name">🆕 Регистрация: ' + r.from + '</span>' +
-  '<div class="req-btns">' +
-  '<button class="btn-ok" onclick="approveReg(' + i + ')">✅ Одобрить</button>' +
-  '<button class="btn-no" onclick="rejectReg(' + i + ')">❌ Отклонить</button>' +
-  '</div>';
-list.appendChild(div);
-});
-reqs.forEach((r, i) => {
-const div = document.createElement("div");
-div.className = "req-item";
-div.innerHTML =
-  '<span class="req-name">' + r.from + '</span> → <span class="req-name">' + r.to + '</span>' +
-  '<div class="req-btns">' +
-  '<button class="btn-ok" onclick="approveRename(' + i + ')">✅ Разрешить</button>' +
-  '<button class="btn-no" onclick="rejectRename(' + i + ')">❌ Отказать</button>' +
-  '</div>';
-list.appendChild(div);
-});
+function markAllRead() {
+  const me = currentUser(); if (!me) return;
+  const now = Date.now();
+  Object.keys(getUsers()).forEach(n => { if (n !== me && unreadCount(me, n) > 0) setSeen(me, n, now); });
+  if (unreadCount(me, SYS_NICK) > 0) setSeen(me, SYS_NICK, now);
+  if (typeof isCreator === "function" && isCreator()) {
+    const bk = botKeyOf(me);
+    if (unreadCount(me, bk) > 0) setSeen(me, bk, now);
+  }
+  Object.entries(groupsDB()).forEach(([id, g]) => {
+    if (g.members.includes(me) && unreadCount(me, id) > 0) setSeen(me, id, now);
+  });
+  if (typeof refreshChatBadge === "function") { try { refreshChatBadge(); } catch (e) {} }
 }
 
-
-document.getElementById("bellBtn").onclick = () => {
-document.getElementById("bellMenu").classList.toggle("open");
+window._bellItems = [];
+window.bellOpenItem = function (i) {
+  const it = window._bellItems[i];
+  if (!it) return;
+  closeBellMenu();
+  it.open();
 };
-function closeBellMenu() {
-document.getElementById("bellMenu").classList.remove("open");
-}
+
+window.renderBell = function () {
+  const reqs = getRenameReqs();
+  const rreqs = getRegReqs();
+  const items = collectBell();
+  window._bellItems = items;
+  const list = document.getElementById("bellList");
+  const badge = document.getElementById("bellBadge");
+  const canAppr = hasRight("canApprove");
+  const reqCount = canAppr ? (reqs.length + rreqs.length) : 0;
+  const total = reqCount + items.reduce((s, it) => s + it.unread, 0);
+  if (total) { badge.textContent = total; badge.style.display = "flex"; }
+  else badge.style.display = "none";
+
+  let html = "";
+  items.forEach((it, i) => {
+    html += '<div class="req-item" style="cursor:pointer" onclick="bellOpenItem(' + i + ')">' +
+      '<span class="req-name">' + (it.kind === "group" ? escHtml(it.title) : "💬 " + escHtml(it.title)) + '</span>' +
+      '<div style="opacity:.85;font-size:13px;margin-top:3px">' + escHtml(it.from) + ': ' + escHtml(short(it.text)) + ' · <b>' + it.unread + '</b></div>' +
+      '</div>';
+  });
+
+  if (!canAppr) {
+    const mineReg = rreqs.filter(r => r.from.toLowerCase() === (currentUser() || "").toLowerCase());
+    if (mineReg.length) html += '<div id="bellEmpty">⏳ Твоя заявка на аккаунт «' + escHtml(mineReg[mineReg.length - 1].from) + '» ждёт одобрения</div>';
+    const mineRename = reqs.filter(r => r.from === currentUser());
+    if (mineRename.length) html += '<div id="bellEmpty">Твоя заявка: <span class="req-name">' + escHtml(mineRename[0].from) + ' → ' + escHtml(mineRename[0].to) + '</span> ждёт решения</div>';
+    list.innerHTML = html || '<div id="bellEmpty">Новых сообщений нет 🔕</div>';
+    return;
+  }
+  if (!html && !reqs.length && !rreqs.length) {
+    list.innerHTML = '<div id="bellEmpty">Новых уведомлений нет 🔕</div>';
+    return;
+  }
+  list.innerHTML = html;
+  rreqs.forEach((r, i) => {
+    const div = document.createElement("div");
+    div.className = "req-item";
+    div.innerHTML =
+      '<span class="req-name">🆕 Регистрация: ' + escHtml(r.from) + '</span>' +
+      '<div class="req-btns">' +
+      '<button class="btn-ok" onclick="approveReg(' + i + ')">✅ Одобрить</button>' +
+      '<button class="btn-no" onclick="rejectReg(' + i + ')">❌ Отклонить</button>' +
+      '</div>';
+    list.appendChild(div);
+  });
+  reqs.forEach((r, i) => {
+    const div = document.createElement("div");
+    div.className = "req-item";
+    div.innerHTML =
+      '<span class="req-name">' + escHtml(r.from) + '</span> → <span class="req-name">' + escHtml(r.to) + '</span>' +
+      '<div class="req-btns">' +
+      '<button class="btn-ok" onclick="approveRename(' + i + ')">✅ Разрешить</button>' +
+      '<button class="btn-no" onclick="rejectRename(' + i + ')">❌ Отказать</button>' +
+      '</div>';
+    list.appendChild(div);
+  });
+};
+
+document.getElementById("bellBtn").onclick = function () {
+  const menu = document.getElementById("bellMenu");
+  const opening = !menu.classList.contains("open");
+  menu.classList.toggle("open");
+  if (opening) {
+    window.renderBell();
+    markAllRead();
+    const canAppr = hasRight("canApprove");
+    const reqCount = canAppr ? (getRenameReqs().length + getRegReqs().length) : 0;
+    const badge = document.getElementById("bellBadge");
+    if (reqCount) { badge.textContent = reqCount; badge.style.display = "flex"; }
+    else badge.style.display = "none";
+  }
+};
+
+window.closeBellMenu = function () {
+  document.getElementById("bellMenu").classList.remove("open");
+};
+})();
 
 /* ЧАТЫ */
 function dialogKey(a, b) {
@@ -3462,6 +3545,1464 @@ function idBadgeOf(nick) {
 const p = getProfile(nick);
 return p && p.customId ? p.customId : "";
 }
+
+/* ===== ПАТЧ v2: оформление — тема, снежинки, фото на фон ===== */
+(function () {
+const THEME_KEY = "site_theme";
+const SNOW_KEY = "site_snow";
+const BG_KEY = "site_bg";
+
+/* ---------- Фото на фон ---------- */
+function applyBg() {
+  const d = localStorage.getItem(BG_KEY);
+  if (!d) { document.body.style.background = ""; return; }
+  const dark = (localStorage.getItem(THEME_KEY) || "dark") !== "light";
+  const a = dark ? 0.45 : 0.25;
+  document.body.style.background =
+    "linear-gradient(rgba(0,0,0," + a + "),rgba(0,0,0," + a + ")), url('" + d + "') center/cover fixed no-repeat";
+}
+function importBg() {
+  const inp = document.createElement("input");
+  inp.type = "file";
+  inp.accept = "image/*";
+  inp.onchange = function () {
+    const f = inp.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = function () {
+      const img = new Image();
+      img.onload = function () {
+        const k = Math.min(1, 1600 / img.width);
+        const cv = document.createElement("canvas");
+        cv.width = Math.round(img.width * k);
+        cv.height = Math.round(img.height * k);
+        cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+        const data = cv.toDataURL("image/jpeg", 0.82);
+        if (data.length > 4200000) { alert("Фото слишком тяжёлое — выбери другое или обрежь"); return; }
+        try { localStorage.setItem(BG_KEY, data); } catch (e) { alert("В хранилище нет места — убери старый фон"); return; }
+        applyBg();
+        if (panel) { panel.remove(); panel = null; }
+      };
+      img.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+  inp.click();
+}
+function clearBg() {
+  localStorage.removeItem(BG_KEY);
+  applyBg();
+}
+
+/* ---------- Снежинки ---------- */
+let snowRAF = null, snowCv = null, snowCtx = null, snowFlakes = null;
+function snowColor() {
+  return (localStorage.getItem(THEME_KEY) === "light") ? "rgba(90,120,210,0.7)" : "rgba(255,255,255,0.85)";
+}
+function snowStart() {
+  if (snowRAF) return;
+  snowCv = document.createElement("canvas");
+  snowCv.id = "snowCanvas";
+  Object.assign(snowCv.style, { position: "fixed", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none", zIndex: "9999" });
+  document.body.appendChild(snowCv);
+  snowCtx = snowCv.getContext("2d");
+  function fit() { snowCv.width = innerWidth; snowCv.height = innerHeight; }
+  fit();
+  addEventListener("resize", fit);
+  snowFlakes = Array.from({ length: 90 }, function () {
+    return { x: Math.random() * snowCv.width, y: Math.random() * snowCv.height, r: 1.5 + Math.random() * 3, v: 0.4 + Math.random() * 1.1, p: Math.random() * 6.28 };
+  });
+  (function tick() {
+    snowCtx.clearRect(0, 0, snowCv.width, snowCv.height);
+    snowCtx.fillStyle = snowColor();
+    snowFlakes.forEach(function (f) {
+      f.y += f.v; f.p += 0.02; f.x += Math.sin(f.p) * 0.4;
+      if (f.y > snowCv.height + 5) { f.y = -5; f.x = Math.random() * snowCv.width; }
+      snowCtx.beginPath();
+      snowCtx.arc(f.x, f.y, f.r, 0, 6.28);
+      snowCtx.fill();
+    });
+    snowRAF = requestAnimationFrame(tick);
+  })();
+}
+function snowStop() {
+  if (snowRAF) { cancelAnimationFrame(snowRAF); snowRAF = null; }
+  if (snowCv) { snowCv.remove(); snowCv = null; }
+}
+function snowOn() { return localStorage.getItem(SNOW_KEY) !== "0"; }
+
+/* ---------- Светлая тема ---------- */
+function lum(c) {
+  const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+  if (!m) return -1;
+  if (m[4] !== undefined && parseFloat(m[4]) < 0.05) return -1;
+  return 0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3];
+}
+function repaint(mode) {
+  if (mode !== "light") {
+    document.querySelectorAll("[data-obg]").forEach(function (el) {
+      el.style.background = el.dataset.obg;
+      el.style.color = el.dataset.ocol;
+      delete el.dataset.obg;
+      delete el.dataset.ocol;
+    });
+    return;
+  }
+  document.querySelectorAll("body *").forEach(function (el) {
+    if (el.id === "snowCanvas") return;
+    if (el.dataset.obg !== undefined) return;
+    const st = getComputedStyle(el);
+    const bg = lum(st.backgroundColor);
+    if (bg >= 0 && bg < 95) {
+      el.dataset.obg = el.style.background || "";
+      el.dataset.ocol = el.style.color || "";
+      el.style.background = "#f4f6f9";
+      if (lum(st.color) > 185) el.style.color = "#17181c";
+    } else if (bg < 0 && lum(st.color) > 185) {
+      el.dataset.obg = el.style.background || "";
+      el.dataset.ocol = el.style.color || "";
+      el.style.color = "#17181c";
+    }
+  });
+}
+function applyAll() {
+  if ((localStorage.getItem(THEME_KEY) || "dark") === "light") repaint("light");
+  if (snowOn()) snowStart(); else snowStop();
+  applyBg();
+}
+if (typeof window.refreshAll === "function") {
+  const _ra = window.refreshAll;
+  window.refreshAll = function () {
+    const r = _ra.apply(this, arguments);
+    try {
+      if ((localStorage.getItem(THEME_KEY) || "dark") === "light") repaint("light");
+    } catch (e) {}
+    return r;
+  };
+}
+
+/* ---------- Панель настроек ---------- */
+function mkBtn(label) {
+  const b = document.createElement("button");
+  b.textContent = label;
+  Object.assign(b.style, { padding: "10px", borderRadius: "10px", border: "none", background: "#2b2f3a", color: "#eee", cursor: "pointer", textAlign: "left" });
+  return b;
+}
+function mkTitle(t) {
+  const d = document.createElement("div");
+  d.textContent = t;
+  d.style.fontWeight = "600";
+  return d;
+}
+const btn = document.createElement("button");
+btn.textContent = "⚙️";
+btn.title = "Настройки внешнего вида";
+Object.assign(btn.style, { position: "fixed", right: "16px", bottom: "16px", zIndex: "10001", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#2b2f3a", color: "#fff", fontSize: "20px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)" });
+document.body.appendChild(btn);
+let panel = null;
+function togglePanel() {
+  if (panel) { panel.remove(); panel = null; return; }
+  panel = document.createElement("div");
+  panel.id = "settingsPanel";
+  Object.assign(panel.style, { position: "fixed", right: "16px", bottom: "68px", zIndex: "10001", width: "230px", padding: "14px", borderRadius: "14px", background: "#1d2027", color: "#eee", boxShadow: "0 8px 30px rgba(0,0,0,.5)", display: "flex", flexDirection: "column", gap: "10px", fontFamily: "inherit" });
+  const light = localStorage.getItem(THEME_KEY) === "light";
+  panel.appendChild(mkTitle("⚙️ Оформление"));
+  panel.appendChild(mkBtn(light ? "🌙 Тёмная тема" : "☀️ Светлая тема"));
+  panel.appendChild(mkBtn(snowOn() ? "❄️ Снежинки: выкл" : "❄️ Снежинки: вкл"));
+  panel.appendChild(mkBtn("🖼 Поставить фото на фон"));
+  panel.appendChild(mkBtn("🧹 Убрать фон"));
+  const kids = panel.children;
+  kids[1].onclick = function () {
+    const t = light ? "dark" : "light";
+    localStorage.setItem(THEME_KEY, t);
+    repaint(t);
+    applyBg();
+    panel.remove(); panel = null; togglePanel();
+  };
+  kids[2].onclick = function () {
+    const s = !snowOn();
+    localStorage.setItem(SNOW_KEY, s ? "1" : "0");
+    if (s) snowStart(); else snowStop();
+    panel.remove(); panel = null; togglePanel();
+  };
+  kids[3].onclick = importBg;
+  kids[4].onclick = function () {
+    clearBg();
+    panel.remove(); panel = null;
+  };
+  document.body.appendChild(panel);
+}
+btn.onclick = togglePanel;
+
+applyAll();
+})();
+
+/* ===== ПАТЧ: Хелперы — служба поддержки с кнопкой «?» ===== */
+(function () {
+const SUP_KEY = "site_support_tickets";
+const SUP_READ = "site_sup_read_";
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function br(s) { return esc(s).replace(/\n/g, "<br>"); }
+function fmt(ts) { try { return new Date(ts).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+function tickets() { try { return JSON.parse(localStorage.getItem(SUP_KEY) || "[]"); } catch (e) { return []; } }
+function saveAll(t) { localStorage.setItem(SUP_KEY, JSON.stringify(t.slice(-300))); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isHelper() {
+  const n = me(); if (!n) return false;
+  if (typeof isCreator === "function" && isCreator()) return true;
+  try { const p = getProfile(n); return !!(p && p.isHelper); } catch (e) { return false; }
+}
+
+/* кнопка «?» слева внизу */
+const supBtn = document.createElement("button");
+supBtn.textContent = "?";
+supBtn.title = "Помощь и поддержка";
+Object.assign(supBtn.style, { position: "fixed", left: "16px", bottom: "16px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#7a3b3b", color: "#fff", fontSize: "20px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit" });
+const supBadge = document.createElement("span");
+Object.assign(supBadge.style, { position: "absolute", top: "-4px", right: "-4px", background: "#e53935", color: "#fff", borderRadius: "10px", fontSize: "11px", padding: "1px 5px", display: "none" });
+supBtn.appendChild(supBadge);
+document.body.appendChild(supBtn);
+
+function updBadge() {
+  const n = me();
+  let c = 0;
+  if (n) {
+    const all = tickets();
+    if (isHelper()) c = all.filter(t => t.status === "open").length;
+    else {
+      const seen = Number(localStorage.getItem(SUP_READ + n) || 0);
+      c = all.filter(t => t.from === n && t.status !== "closed" && t.msgs.some(m => m.from !== n && m.time > seen)).length;
+    }
+  }
+  supBadge.textContent = c;
+  supBadge.style.display = c ? "block" : "none";
+}
+
+let ov = null;
+function closeSup() { if (ov) { ov.remove(); ov = null; } updBadge(); }
+function shell() {
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(520px,92vw)", maxHeight: "82vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  ov.appendChild(p);
+  return p;
+}
+function openSup() {
+  const n = me();
+  if (!n) { alert("Сначала войдите в аккаунт."); return; }
+  closeSup();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.6)", zIndex: "10040", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeSup(); };
+  if (isHelper()) helperHome(shell()); else userHome(shell());
+}
+supBtn.onclick = openSup;
+
+function supMsgBox(who, text, ts) {
+  const d = document.createElement("div");
+  d.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px";
+  d.innerHTML = '<div style="font-size:12px;opacity:.75;margin-bottom:4px">' + who + " · " + fmt(ts) + '</div><div>' + br(text) + '</div>';
+  return d;
+}
+
+function userHome(p) {
+  const n = me();
+  localStorage.setItem(SUP_READ + n, Date.now());
+  const mine = tickets().filter(t => t.from === n).sort((a, b) => b.ts - a.ts);
+  p.innerHTML = '<div style="font-weight:700;font-size:18px;margin-bottom:6px">🆘 Помощь и поддержка</div>' +
+    '<div style="opacity:.8;font-size:13px;margin-bottom:10px">Опиши вопрос — на него ответит хелпер или администрация. Ответы появятся здесь же.</div>' +
+    '<textarea id="supQ" placeholder="Твой вопрос…" style="width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;resize:vertical"></textarea>' +
+    '<button id="supSend" style="margin-top:8px;padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer">Отправить вопрос</button>' +
+    '<div style="margin-top:16px;font-weight:600;margin-bottom:4px">Мои вопросы</div>' +
+    '<div id="supMine"></div>';
+  const box = p.querySelector("#supMine");
+  if (!mine.length) box.innerHTML = '<div style="opacity:.7;padding:6px 0">Вопросов пока нет 📭</div>';
+  mine.forEach(t => {
+    const answers = t.msgs.filter(m => m.from !== n);
+    const d = document.createElement("div");
+    d.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer";
+    d.innerHTML = '<b>❓ ' + br(t.msgs[0].text) + '</b>' +
+      '<div style="font-size:12px;opacity:.75;margin-top:4px">' + fmt(t.ts) + ' · ' +
+      (t.status === "closed" ? "🔒 закрыт" : (answers.length ? "✅ есть ответ" : "⏳ ждёт ответа")) + '</div>';
+    if (answers.length) d.innerHTML += '<div style="margin-top:6px">🛡 ' + br(answers[answers.length - 1].text) + '</div>';
+    d.onclick = () => threadView(p, t.id);
+    box.appendChild(d);
+  });
+  p.querySelector("#supSend").onclick = () => {
+    const q = p.querySelector("#supQ").value.trim();
+    if (!q) { alert("Напиши вопрос."); return; }
+    const all = tickets();
+    all.push({ id: Date.now().toString(36) + Math.floor(Math.random() * 999), from: n, ts: Date.now(), status: "open", msgs: [{ from: n, text: q, time: Date.now() }] });
+    saveAll(all);
+    userHome(p);
+    updBadge();
+  };
+}
+
+function helperHome(p) {
+  const all = tickets().slice().sort((a, b) => {
+    const ao = a.status === "open" ? 0 : 1, bo = b.status === "open" ? 0 : 1;
+    return (ao - bo) || (b.ts - a.ts);
+  });
+  p.innerHTML = '<div style="font-weight:700;font-size:18px;margin-bottom:2px">🛡 Панель хелпера</div>' +
+    '<div style="opacity:.8;font-size:13px;margin-bottom:10px">Открытые вопросы сверху. Ответь и при необходимости закрой тикет.</div>' +
+    '<div id="supList"></div>';
+  const box = p.querySelector("#supList");
+  if (!all.length) box.innerHTML = '<div style="opacity:.7;padding:6px 0">Вопросов пока нет 📭</div>';
+  all.forEach(t => {
+    const d = document.createElement("div");
+    d.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer";
+    d.innerHTML = '<b>' + (t.status === "open" ? "🔴" : "🔒") + " " + esc(t.from) + '</b>' +
+      '<div style="opacity:.85;margin-top:4px">❓ ' + br(t.msgs[0].text) + '</div>' +
+      '<div style="font-size:12px;opacity:.7;margin-top:4px">' + fmt(t.ts) + ' · сообщений: ' + t.msgs.length + '</div>';
+    d.onclick = () => threadView(p, t.id);
+    box.appendChild(d);
+  });
+}
+
+function threadView(p, id) {
+  const all = tickets();
+  const t = all.find(x => x.id === id);
+  if (!t) { isHelper() ? helperHome(p) : userHome(p); return; }
+  const n = me();
+  const helper = isHelper();
+  const canWrite = helper ? (t.status !== "closed") : (t.from === n && t.status !== "closed");
+  p.innerHTML = '<button id="supBack" style="background:none;border:none;color:#8ab4ff;cursor:pointer;padding:0 0 10px;font-size:14px">← Назад</button>' +
+    '<div style="font-weight:700">❓ Вопрос от ' + esc(t.from) + '</div>' +
+    '<div style="font-size:12px;opacity:.7;margin-bottom:8px">' + fmt(t.ts) + ' · ' + (t.status === "closed" ? "тикет закрыт 🔒" : "открыт 🔴") + '</div>' +
+    '<div id="supMsgs" style="max-height:40vh;overflow-y:auto"></div>';
+  const mb = p.querySelector("#supMsgs");
+  t.msgs.forEach(m => mb.appendChild(supMsgBox((m.from === t.from ? "👤 " + esc(m.from) : "🛡 Хелпер"), m.text, m.time)));
+  if (canWrite) {
+    const ta = document.createElement("textarea");
+    ta.id = "supReply";
+    ta.placeholder = helper ? "Твой ответ…" : "Дополнить вопрос…";
+    Object.assign(ta.style, { width: "100%", boxSizing: "border-box", minHeight: "60px", background: "#232733", color: "#eee", border: "1px solid #333a48", borderRadius: "10px", padding: "10px", marginTop: "10px", resize: "vertical" });
+    p.appendChild(ta);
+    const row = document.createElement("div");
+    row.style.cssText = "margin-top:8px;display:flex;gap:8px";
+    const send = document.createElement("button");
+    send.textContent = "Отправить";
+    send.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+    send.onclick = () => {
+      const v = ta.value.trim();
+      if (!v) return;
+      t.msgs.push({ from: n, text: v, time: Date.now() });
+      t.status = helper ? "answered" : "open";
+      saveAll(all);
+      threadView(p, id);
+      updBadge();
+    };
+    row.appendChild(send);
+    if (helper) {
+      const close = document.createElement("button");
+      close.textContent = "🔒 Закрыть тикет";
+      close.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#3a2b2b;color:#ffb3b3;cursor:pointer";
+      close.onclick = () => { t.status = "closed"; saveAll(all); threadView(p, id); updBadge(); };
+      row.appendChild(close);
+    }
+    p.appendChild(row);
+  }
+  p.querySelector("#supBack").onclick = () => { isHelper() ? helperHome(p) : userHome(p); };
+  mb.scrollTop = mb.scrollHeight;
+}
+
+supBtn.onclick = openSup;
+setInterval(updBadge, 20000);
+updBadge();
+})();
+
+/* ===== ПАТЧ: настройки группы/канала в стиле ВК ===== */
+(function () {
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function el(tag, css, txt) {
+  const e = document.createElement(tag);
+  if (css) e.style.cssText = css;
+  if (txt !== undefined) e.innerHTML = txt;
+  return e;
+}
+function rowIn(label, input) {
+  const r = el("div", "margin:10px 0");
+  r.appendChild(el("div", "font-size:13px;opacity:.75;margin-bottom:5px", label));
+  r.appendChild(input);
+  return r;
+}
+function txtIn(v, ph) {
+  const i = el("input");
+  i.type = "text"; i.value = v || ""; i.placeholder = ph || "";
+  i.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  return i;
+}
+const OV_ID = "grpSetOverlay";
+
+window.openGrpSettings = function () {
+  if (!activeView || activeView.type !== "group") { alert("Сначала открой группу."); return; }
+  const id = activeView.id;
+  const g0 = groupsDB()[id];
+  if (!g0) { alert("Группа не найдена."); return; }
+  const me = currentUser();
+  if (g0.owner !== me && !(typeof isCreator === "function" && isCreator())) { alert("Настройки доступны только владельцу."); return; }
+  const old = document.getElementById(OV_ID);
+  if (old) old.remove();
+
+  /* локальная копия: правим её, сохраняем по кнопке */
+  const g = JSON.parse(JSON.stringify(g0));
+  g.admins = g.admins || [];
+  g.about = g.about || "";
+  g.links = g.links || "";
+
+  const ov = el("div");
+  ov.id = OV_ID;
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+  const win = el("div", "width:min(760px,94vw);height:min(560px,88vh);background:#171a21;border-radius:16px;overflow:hidden;display:flex;box-shadow:0 14px 50px rgba(0,0,0,.7);color:#eee;font-family:inherit");
+  ov.appendChild(win);
+  const nav = el("div", "width:190px;background:#1d2027;padding:14px 10px;display:flex;flex-direction:column;gap:4px;flex-shrink:0");
+  const content = el("div", "flex:1;overflow-y:auto;padding:18px 20px");
+  win.appendChild(nav); win.appendChild(content);
+
+  const titleBar = el("div", "display:flex;justify-content:space-between;align-items:center;margin-bottom:6px");
+  const tName = el("div", "font-weight:700;font-size:17px", "⚙️ Настройки: " + esc(g.name));
+  const tClose = el("button", "background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px", "✕");
+  tClose.onclick = function () { ov.remove(); };
+  titleBar.appendChild(tName); titleBar.appendChild(tClose);
+  content.appendChild(titleBar);
+
+  function navBtn(lbl, tab) {
+    const b = el("button", "text-align:left;padding:9px 12px;border:none;border-radius:10px;background:none;color:#ccc;cursor:pointer;font-family:inherit;font-size:14px", lbl);
+    b.onclick = function () {
+      nav.querySelectorAll("button").forEach(x => { x.style.background = "none"; x.style.color = "#ccc"; });
+      b.style.background = "#2b2f3a"; b.style.color = "#fff";
+      render(tab);
+    };
+    nav.appendChild(b);
+    return b;
+  }
+  const n1 = navBtn("📋 Обзор", "main");
+  const n2 = navBtn("👤 Участники", "members");
+  const n3 = navBtn("🛡 Управление", "mod");
+  const n4 = navBtn("🤖 Бот", "bot");
+  if (g0.owner === me) navBtn("⚠ Опасная зона", "danger");
+
+  const toast = el("div", "position:fixed;left:50%;transform:translateX(-50%);bottom:28px;background:#2ecc71;color:#06210f;padding:10px 18px;border-radius:12px;z-index:10070;font-weight:600", "Сохранено ✔");
+  toast.style.display = "none";
+  ov.appendChild(toast);
+  function saved() {
+    toast.style.display = "block";
+    setTimeout(() => { toast.style.display = "none"; }, 1600);
+  }
+  function apply(keepOpen) {
+    saveGroup(id, g);
+    if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+    if (activeView && activeView.type === "group" && activeView.id === id) { try { openGroup(id); } catch (e) {} }
+    saved();
+    if (!keepOpen) ov.remove();
+  }
+
+  /* ---------- Обзор ---------- */
+  function renderMain() {
+    content.querySelectorAll(".gsBody").forEach(x => x.remove());
+    const body = el("div", "gsBody");
+    const inName = txtIn(g.name, "Название");
+    body.appendChild(rowIn("Название сообщества", inName));
+    const inAbout = el("textarea");
+    inAbout.value = g.about;
+    inAbout.placeholder = "Описание: о чём это сообщество…";
+    inAbout.style.cssText = "width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;resize:vertical";
+    body.appendChild(rowIn("Описание (открывается под названием чата)", inAbout));
+    /* тип */
+    const typeRow = el("div", "margin:10px 0;display:flex;gap:10px");
+    [["group", "👥 Группа (пишут все)"], ["channel", "📢 Канал (пишет владелец)"]].forEach(p => {
+      const b = el("button", "padding:9px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (g.type === p[0] ? "#2b6cb0" : "#232733") + ";color:#eee", p[1]);
+      b.onclick = function () {
+        g.type = p[0];
+        typeRow.querySelectorAll("button").forEach((x, i) => x.style.background = (g.type === (i ? "channel" : "group") ? "#2b6cb0" : "#232733"));
+      };
+      typeRow.appendChild(b);
+    });
+    body.appendChild(rowIn("Тип сообщества", typeRow));
+    /* аватар */
+    const avaRow = el("div", "margin:10px 0;display:flex;gap:10px;align-items:center");
+    const ava = el("div", "width:56px;height:56px;border-radius:12px;background:" + (g.avaColor || "#1e2a1e") + ";display:flex;align-items:center;justify-content:center;font-size:26px", esc(g.avaEmoji || (g.type === "channel" ? "📢" : "👥")));
+    avaRow.appendChild(ava);
+    const inEmoji = txtIn(g.avaEmoji || "", "Эмодзи аватарки");
+    inEmoji.style.width = "90px";
+    const inColor = el("input");
+    inColor.type = "color"; inColor.value = g.avaColor || "#1e2a1e";
+    inColor.style.cssText = "width:44px;height:40px;border:none;background:none;cursor:pointer";
+    const upBtn = el("button", "padding:9px 12px;border:none;border-radius:10px;background:#2b2f3a;color:#eee;cursor:pointer", "🖼 Фото");
+    upBtn.onclick = function () {
+      const inp = document.createElement("input");
+      inp.type = "file"; inp.accept = "image/*";
+      inp.onchange = function () {
+        const f = inp.files[0]; if (!f) return;
+        const rd = new FileReader();
+        rd.onload = function () {
+          const img = new Image();
+          img.onload = function () {
+            const k = Math.min(1, 256 / img.width);
+            const cv = document.createElement("canvas");
+            cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k);
+            cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+            g.avaImg = cv.toDataURL("image/jpeg", 0.85);
+            saved();
+          };
+          img.src = rd.result;
+        };
+        rd.readAsDataURL(f);
+      };
+      inp.click();
+    };
+    avaRow.appendChild(inEmoji); avaRow.appendChild(inColor); avaRow.appendChild(upBtn);
+    body.appendChild(rowIn("Аватар: эмодзи, цвет или фото", avaRow));
+    const inCover = txtIn(g.links, "Ссылка на фото-обложку (https://…)");
+    body.appendChild(rowIn("Обложка сообщества", inCover));
+    const save1 = el("button", "margin-top:14px;padding:11px 20px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer", "💾 Сохранить обзор");
+    save1.onclick = function () {
+      g.name = (inName.value.trim() || g.name).slice(0, 30);
+      g.about = inAbout.value.trim().slice(0, 300);
+      g.avaEmoji = inEmoji.value.trim().slice(0, 4);
+      g.avaColor = inColor.value;
+      apply(false);
+    };
+    body.appendChild(save1);
+    content.appendChild(body);
+  }
+
+  /* ---------- Участники ---------- */
+  function renderMembers() {
+    content.querySelectorAll(".gsBody").forEach(x => x.remove());
+    const body = el("div", "gsBody");
+    const add = txtIn("", "Ник участника…");
+    const addBtn = el("button", "padding:9px 14px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer;margin-left:8px", "＋ Пригласить");
+    const addRow = el("div", "display:flex");
+    addRow.appendChild(add); addRow.appendChild(addBtn);
+    addBtn.onclick = function () {
+      const n = add.value.trim();
+      if (!n || !getUsers()[n]) { alert("Такого участника нет."); return; }
+      if (g.members.includes(n)) { alert("Уже участник."); return; }
+      if (g.banlist.includes(n)) { alert(n + " в бане — сначала разбаньте на вкладке «Управление»."); return; }
+      g.members.push(n);
+      add.value = "";
+      apply(true); renderMembers();
+    };
+    body.appendChild(rowIn("Пригласить участника", addRow));
+    const count = el("div", "opacity:.75;font-size:13px;margin:6px 0", "Участников: " + g.members.length);
+    body.appendChild(count);
+    g.members.forEach(n => {
+      const r = el("div", "display:flex;justify-content:space-between;align-items:center;background:#20242f;border-radius:12px;padding:10px;margin-top:8px");
+      const left = el("div");
+      left.appendChild(el("div", "", esc(n)));
+      const marks = [];
+      if (n === g.owner) marks.push("👑 владелец");
+      if (g.admins.includes(n)) marks.push("🛡 админ");
+      if (marks.length) left.appendChild(el("div", "font-size:12px;opacity:.8", marks.join(" · ")));
+      r.appendChild(left);
+      if (n !== g.owner) {
+        const btns = el("div", "display:flex;gap:6px");
+        const aBtn = el("button", "padding:6px 10px;border:none;border-radius:8px;background:#2b2f3a;color:#eee;cursor:pointer", g.admins.includes(n) ? "− Админ" : "+ Админ");
+        aBtn.onclick = function () {
+          const i = g.admins.indexOf(n);
+          if (i >= 0) g.admins.splice(i, 1); else g.admins.push(n);
+          apply(true); renderMembers();
+        };
+        const rBtn = el("button", "padding:6px 10px;border:none;border-radius:8px;background:#3a2b2b;color:#ffb3b3;cursor:pointer", "Убрать");
+        rBtn.onclick = function () {
+          if (!confirm("Убрать " + n + " из сообщества?")) return;
+          g.members = g.members.filter(x => x !== n);
+          g.admins = g.admins.filter(x => x !== n);
+          delete g.warns[n];
+          apply(true); renderMembers();
+        };
+        btns.appendChild(aBtn); btns.appendChild(rBtn);
+        r.appendChild(btns);
+      }
+      body.appendChild(r);
+    });
+    content.appendChild(body);
+  }
+
+  /* ---------- Управление ---------- */
+  function renderMod() {
+    content.querySelectorAll(".gsBody").forEach(x => x.remove());
+    const body = el("div", "gsBody");
+    const st = g.settings || { maxWarns: 3, punish: "mute", punishTime: "30м" };
+    const inWarns = el("input");
+    inWarns.type = "number"; inWarns.min = "1"; inWarns.max = "10"; inWarns.value = st.maxWarns;
+    inWarns.style.cssText = "width:80px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:9px";
+    body.appendChild(rowIn("⚠ Предупреждений до наказания", inWarns));
+    const pRow = el("div", "display:flex;gap:8px");
+    [["mute", "🔇 Мут"], ["kick", "🚪 Кик"], ["ban", "⛔ Бан"]].forEach(p => {
+      const b = el("button", "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (st.punish === p[0] ? "#2b6cb0" : "#232733") + ";color:#eee", p[1]);
+      b.onclick = function () { st.punish = p[0]; pRow.querySelectorAll("button").forEach(x => x.style.background = "#232733"); b.style.background = "#2b6cb0"; };
+      pRow.appendChild(b);
+    });
+    body.appendChild(rowIn("Наказание после лимита", pRow));
+    const inTime = txtIn(st.punishTime, "30м / 2ч / 1д");
+    body.appendChild(rowIn("Длительность (для мута)", inTime));
+    const bans = g.banlist || [];
+    const saveM = el("button", "margin:14px 0;padding:11px 20px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer", "💾 Сохранить правила");
+    saveM.onclick = function () {
+      g.settings = { maxWarns: Math.max(1, Math.min(10, parseInt(inWarns.value, 10) || 3)), punish: st.punish, punishTime: (inTime.value.trim() || "30м").slice(0, 6) };
+      apply(false);
+    };
+    body.appendChild(saveM);
+    const blT = el("div", "font-weight:600;margin:14px 0 4px", "⛔ Чёрный список (" + bans.length + ")");
+    body.appendChild(blT);
+    if (!bans.length) body.appendChild(el("div", "opacity:.7", "Никого не забанено."));
+    bans.forEach(n => {
+      const r = el("div", "display:flex;justify-content:space-between;align-items:center;background:#20242f;border-radius:12px;padding:10px;margin-top:8px");
+      r.appendChild(el("div", "", esc(n)));
+      const ub = el("button", "padding:6px 10px;border:none;border-radius:8px;background:#2b6cb0;color:#fff;cursor:pointer", "Разбанить");
+      ub.onclick = function () {
+        g.banlist = g.banlist.filter(x => x !== n);
+        apply(true); renderMod();
+      };
+      r.appendChild(ub);
+      body.appendChild(r);
+    });
+    content.appendChild(body);
+  }
+
+  /* ---------- Бот ---------- */
+  function renderBot() {
+    content.querySelectorAll(".gsBody").forEach(x => x.remove());
+    const body = el("div", "gsBody");
+    const bRow = el("div", "display:flex;justify-content:space-between;align-items:center;background:#20242f;border-radius:12px;padding:12px;margin-top:8px");
+    bRow.appendChild(el("div", "", "<b>🤖 Бот сообщества</b><div style='font-size:12px;opacity:.75'>приветствия, команды /help, наказания по лимиту</div>"));
+    const tog = el("button", "padding:9px 16px;border:none;border-radius:10px;cursor:pointer;background:" + (g.botOn ? "#2ecc71" : "#3a3f4d") + ";color:" + (g.botOn ? "#06210f" : "#eee") + ";font-weight:600", g.botOn ? "ВКЛ" : "ВЫКЛ");
+    tog.onclick = function () { g.botOn = !g.botOn; apply(true); renderBot(); };
+    bRow.appendChild(tog);
+    body.appendChild(bRow);
+    const cmd = el("div", "background:#20242f;border-radius:12px;padding:12px;margin-top:10px;font-size:14px;line-height:1.7",
+      "<b>Команды бота:</b><br>/help — список команд<br>/warn — предупреждение (только админы)<br>/kick — исключить<br>/mute — мут");
+    body.appendChild(cmd);
+    content.appendChild(body);
+  }
+
+  /* ---------- Опасная зона ---------- */
+  function renderDanger() {
+    content.querySelectorAll(".gsBody").forEach(x => x.remove());
+    const body = el("div", "gsBody");
+    const resetW = el("button", "padding:10px 16px;border:none;border-radius:10px;background:#3a3f4d;color:#eee;cursor:pointer", "🧹 Обнулить предупреждения всем");
+    resetW.onclick = function () { g.warns = {}; apply(true); renderDanger(); };
+    body.appendChild(resetW);
+    const del = el("button", "margin-top:12px;padding:10px 16px;border:none;border-radius:10px;background:#8b2f2f;color:#fff;cursor:pointer", "🗑 Удалить сообщество навсегда");
+    del.onclick = function () {
+      if (!confirm("Удалить «" + g.name + "» со всеми сообщениями? Отменить нельзя.")) return;
+      if (!confirm("Точно? Последний шанс.")) return;
+      const db = groupsDB(); delete db[id]; saveGroupsDB(db);
+      try { localStorage.removeItem("site_msg_" + id); } catch (e) {}
+      if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+      ov.remove();
+      backToChats();
+    };
+    body.appendChild(del);
+    body.appendChild(el("div", "opacity:.7;font-size:12px;margin-top:10px", "Сообщество удалится у всех участников при следующем обновлении базы."));
+    content.appendChild(body);
+  }
+
+  function render(tab) {
+    if (tab === "main") renderMain();
+    else if (tab === "members") renderMembers();
+    else if (tab === "mod") renderMod();
+    else if (tab === "bot") renderBot();
+    else renderDanger();
+  }
+  n1.onclick();
+  document.body.appendChild(ov);
+};
+
+/* подключаем кнопку ⚙️ группы */
+document.getElementById("grpSetBtn").onclick = function () { window.openGrpSettings(); };
+})();
+
+/* ===== ПАТЧ: Музыка — локальный плеер (IndexedDB) ===== */
+(function () {
+const DB_NAME = "site_music", STORE = "tracks";
+let db = null;
+let tracks = [];
+let cur = -1;
+let objUrl = "";
+const audio = new Audio();
+audio.preload = "auto";
+
+function openDB() {
+  return new Promise(function (res) {
+    try {
+      const rq = indexedDB.open(DB_NAME, 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore(STORE, { keyPath: "id" }); };
+      rq.onsuccess = function () { db = rq.result; res(); };
+      rq.onerror = function () { res(); };
+    } catch (e) { res(); }
+  });
+}
+function dbPut(t) { return new Promise(function (res) { if (!db) return res(); const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).put(t); tx.oncomplete = res; }); }
+function dbDel(id) { return new Promise(function (res) { if (!db) return res(); const tx = db.transaction(STORE, "readwrite"); tx.objectStore(STORE).delete(id); tx.oncomplete = res; }); }
+function dbAll() { return new Promise(function (res) { if (!db) return res([]); const rq = db.transaction(STORE).objectStore(STORE).getAll(); rq.onsuccess = function () { res(rq.result || []); }; rq.onerror = function () { res([]); }; }); }
+
+function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+function fmt(t) { if (!isFinite(t)) return "0:00"; const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ":" + (s < 10 ? "0" : "") + s; }
+
+const musBtn = document.createElement("button");
+musBtn.textContent = "🎵";
+musBtn.title = "Музыка";
+Object.assign(musBtn.style, { position: "fixed", left: "16px", bottom: "68px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#2b3b4d", color: "#fff", fontSize: "18px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit" });
+document.body.appendChild(musBtn);
+
+let ov = null;
+function closeMus() { if (ov) { ov.remove(); ov = null; } }
+function shell() {
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(520px,92vw)", maxHeight: "82vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  ov.appendChild(p);
+  return p;
+}
+function openMus() {
+  closeMus();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.6)", zIndex: "10040", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeMus(); };
+  renderHome(shell());
+}
+
+function renderHome(p) {
+  p.innerHTML =
+    '<div style="font-weight:700;font-size:18px;margin-bottom:2px">🎵 Музыка</div>' +
+    '<div style="opacity:.8;font-size:13px;margin-bottom:10px">Треки хранятся только на этом устройстве. ' + tracks.length + ' шт.</div>' +
+    '<button id="musAdd" style="padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer">📂 Добавить музыку</button>' +
+    '<div id="musList" style="margin-top:12px"></div>' +
+    '<div id="musCtrl" style="margin-top:12px;background:#20242f;border-radius:12px;padding:12px"></div>';
+  p.querySelector("#musAdd").onclick = function () {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "audio/*"; inp.multiple = true;
+    inp.onchange = async function () {
+      const files = Array.from(inp.files || []);
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const id = "t" + Date.now().toString(36) + i + Math.floor(Math.random() * 999);
+        const name = f.name.replace(/\.[^.]+$/, "").slice(0, 60);
+        const t = { id: id, name: name, blob: f };
+        await dbPut(t);
+        tracks.push(t);
+      }
+      renderHome(p);
+    };
+    inp.click();
+  };
+  const list = p.querySelector("#musList");
+  if (!tracks.length) list.innerHTML = '<div style="opacity:.7;padding:6px 0">Пока пусто 🎧 Добавь файлы кнопкой выше.</div>';
+  tracks.forEach((t, i) => {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;justify-content:space-between;align-items:center;background:#20242f;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer" + (i === cur ? ";outline:1px solid #2b6cb0" : "");
+    r.innerHTML = '<div><b>' + (i === cur && !audio.paused ? "▶ " : "") + esc(t.name) + '</b>' +
+      '<div style="font-size:12px;opacity:.7">' + (t.blob && t.blob.size ? Math.round(t.blob.size / 1024) + " КБ" : "") + '</div></div>' +
+      '<button class="musDel" style="padding:6px 10px;border:none;border-radius:8px;background:#3a2b2b;color:#ffb3b3;cursor:pointer">✕</button>';
+    r.onclick = function (e) {
+      if (e.target.classList.contains("musDel")) return;
+      play(i, p);
+    };
+    r.querySelector(".musDel").onclick = async function (e) {
+      e.stopPropagation();
+      if (!confirm("Удалить трек «" + t.name + "»?")) return;
+      await dbDel(t.id);
+      if (i === cur) { stopAudio(); cur = -1; }
+      tracks.splice(i, 1);
+      renderHome(p);
+    };
+    list.appendChild(r);
+  });
+  renderCtrl(p);
+}
+
+function renderCtrl(p) {
+  const c = p.querySelector("#musCtrl");
+  if (!c) return;
+  const t = tracks[cur];
+  if (!t) { c.innerHTML = '<div style="opacity:.7">Ничего не играет. Кликни по треку в списке ▶</div>'; return; }
+  c.innerHTML =
+    '<div style="font-weight:600;margin-bottom:8px">' + esc(t.name) + (audio.paused ? "" : " ▶") + '</div>' +
+    '<div style="display:flex;gap:8px;align-items:center">' +
+      '<button id="musPrev" style="padding:8px 12px;border:none;border-radius:10px;background:#2b2f3a;color:#eee;cursor:pointer">⏮</button>' +
+      '<button id="musPlay" style="padding:8px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer">' + (audio.paused ? "▶" : "⏸") + '</button>' +
+      '<button id="musNext" style="padding:8px 12px;border:none;border-radius:10px;background:#2b2f3a;color:#eee;cursor:pointer">⏭</button>' +
+      '<span id="musTime" style="font-size:13px;opacity:.8;margin-left:6px">' + fmt(audio.currentTime) + ' / ' + fmt(audio.duration) + '</span>' +
+    '</div>' +
+    '<input id="musSeek" type="range" min="0" max="1000" value="0" style="width:100%;margin-top:10px;cursor:pointer">' +
+    '<div style="display:flex;align-items:center;gap:8px;margin-top:6px"><span style="font-size:13px">🔊</span>' +
+      '<input id="musVol" type="range" min="0" max="100" value="' + Math.round(audio.volume * 100) + '" style="flex:1;cursor:pointer"></div>';
+  const seek = c.querySelector("#musSeek");
+  seek.value = audio.duration ? Math.round(audio.currentTime / audio.duration * 1000) : 0;
+  c.querySelector("#musPlay").onclick = function () { if (audio.paused) audio.play(); else audio.pause(); renderCtrl(p); };
+  c.querySelector("#musPrev").onclick = function () { if (tracks.length) play((cur - 1 + tracks.length) % tracks.length, p); };
+  c.querySelector("#musNext").onclick = function () { if (tracks.length) play((cur + 1) % tracks.length, p); };
+  seek.oninput = function () { if (audio.duration) audio.currentTime = seek.value / 1000 * audio.duration; };
+  c.querySelector("#musVol").oninput = function (e) { audio.volume = e.target.value / 100; };
+}
+
+audio.addEventListener("timeupdate", function () {
+  if (!ov) return;
+  const seek = ov.querySelector("#musSeek");
+  const tm = ov.querySelector("#musTime");
+  if (seek && audio.duration) seek.value = Math.round(audio.currentTime / audio.duration * 1000);
+  if (tm) tm.textContent = fmt(audio.currentTime) + " / " + fmt(audio.duration);
+});
+audio.addEventListener("ended", function () {
+  if (tracks.length) { cur = (cur + 1) % tracks.length; play(cur, null); }
+});
+
+function stopAudio() { audio.pause(); if (objUrl) { URL.revokeObjectURL(objUrl); objUrl = ""; } }
+function play(i, p) {
+  const t = tracks[i];
+  if (!t) return;
+  stopAudio();
+  cur = i;
+  objUrl = URL.createObjectURL(t.blob);
+  audio.src = objUrl;
+  audio.play().catch(function () {});
+  if (p) renderHome(p);
+}
+
+musBtn.onclick = openMus;
+openDB().then(async function () {
+  tracks = await dbAll();
+  tracks.sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+});
+})();
+
+/* ===== ПАТЧ: Настройки сайта — бан по ID, должности, права ===== */
+(function () {
+const BAN_KEY = "site_bans";
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isBoss() {
+  const n = me(); if (!n) return false;
+  if (typeof isCreator === "function" && isCreator()) return true;
+  try { const p = getProfile(n); return p && (p.rank >= 3 || p.role === "admin"); } catch (e) { return false; }
+}
+function allProfiles() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
+    }
+  }
+  return out;
+}
+function diaOf(p) {
+  const c = p.dia || p.uid || p.ID || p.id;
+  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+function presets() {
+  try { if (typeof ROLE_PRESETS !== "undefined" && ROLE_PRESETS) return ROLE_PRESETS; } catch (e) {}
+  return { "1": { role: "user", tag: "Участник", prefix: "U" }, "2": { role: "moderator", tag: "Модератор", prefix: "M" }, "3": { role: "admin", tag: "Админ", prefix: "A" }, "4": { role: "user", tag: "Хелпер", prefix: "H", isHelper: true } };
+}
+function findPlayer(q) {
+  q = q.trim().toLowerCase(); if (!q) return null;
+  let hit = allProfiles().find(x => diaOf(x.p).toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase().indexOf(q) >= 0);
+  return hit || null;
+}
+function saveP(nick, p) {
+  localStorage.setItem("site_profile_" + nick, JSON.stringify(p));
+  if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+}
+function bans() { try { return JSON.parse(localStorage.getItem(BAN_KEY) || "[]"); } catch (e) { return []; } }
+function saveBans(b) { localStorage.setItem(BAN_KEY, JSON.stringify(b)); }
+
+/* ---------- кнопка ---------- */
+const cfgBtn = document.createElement("button");
+cfgBtn.textContent = "⚙️";
+cfgBtn.title = "Настройки сайта";
+Object.assign(cfgBtn.style, { position: "fixed", left: "16px", bottom: "120px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#3b2b4d", color: "#fff", fontSize: "18px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit", display: "none" });
+document.body.appendChild(cfgBtn);
+function syncBtn() { cfgBtn.style.display = isBoss() ? "block" : "none"; }
+
+let ov = null;
+function closeCfg() { if (ov) { ov.remove(); ov = null; } }
+function shell() {
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(560px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  ov.appendChild(p);
+  return p;
+}
+function openCfg() {
+  if (!isBoss()) { alert("Настройки доступны только создателю и админам."); return; }
+  closeCfg();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.65)", zIndex: "10060", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeCfg(); };
+  renderTab("ban");
+}
+cfgBtn.onclick = openCfg;
+
+function renderTab(tab, ctx) {
+  const p = shell(); if (ctx) ov.appendChild(ctx);
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+    '<div style="font-weight:700;font-size:18px">⚙️ Настройки сайта</div>' +
+    '<button id="cfgX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>' +
+    '<div style="display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap"></div><div id="cfgBody"></div>';
+  p.querySelector("#cfgX").onclick = closeCfg;
+  const nav = p.querySelectorAll("div")[2];
+  [["ban", "🔨 Бан"], ["roles", "🎖 Должности"], ["rights", "✅ Права"], ["tech", "🛠 Тех"]].forEach(t => {
+    const b = document.createElement("button");
+    b.textContent = t[1];
+    b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (tab === t[0] ? "#2b6cb0" : "#232733") + ";color:#eee";
+    b.onclick = () => renderTab(t[0]);
+    nav.appendChild(b);
+  });
+  if (tab === "ban") tabBan(p);
+  else if (tab === "roles") tabRoles(p);
+  else if (tab === "rights") tabRights(p);
+  else tabTech(p);
+}
+
+function playerRow(p, hit, extra) {
+  const r = document.createElement("div");
+  r.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px";
+  r.innerHTML = '<b>' + esc(hit.nick) + '</b> <span style="opacity:.8;font-size:13px">' + (diaOf(hit.p) || "без ID") +
+    ' · ' + esc(hit.p.tag || hit.p.role || "участник") + '</span>';
+  if (extra) r.appendChild(extra);
+  return r;
+}
+
+/* ---------- 🔨 Бан ---------- */
+function tabBan(p) {
+  const body = p.querySelector("#cfgBody");
+  const inp = document.createElement("input");
+  inp.placeholder = "ID игрока (U-003) или ник…";
+  inp.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  const reason = document.createElement("input");
+  reason.placeholder = "Причина бана (необязательно)";
+  reason.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px";
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:8px";
+  const bBan = document.createElement("button");
+  bBan.textContent = "🔨 Забанить";
+  bBan.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#8b2f2f;color:#fff;cursor:pointer";
+  const bUn = document.createElement("button");
+  bUn.textContent = "🕊 Разбанить";
+  bUn.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  row.appendChild(bBan); row.appendChild(bUn);
+  body.appendChild(inp); body.appendChild(reason); body.appendChild(row);
+  const res = document.createElement("div"); body.appendChild(res);
+  function doBan(un) {
+    const hit = findPlayer(inp.value);
+    if (!hit) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Игрок не найден. Введи точный ID или ник.</div>'; return; }
+    let bl = bans();
+    if (un) {
+      bl = bl.filter(b => !(b.dia === diaOf(hit.p) || b.nick === hit.nick));
+      delete hit.p.banned;
+      saveBans(bl); saveP(hit.nick, hit.p);
+      res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ ' + esc(hit.nick) + ' разбанен.</div>';
+    } else {
+      if (hit.nick === me()) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Себя забанить нельзя 🙂</div>'; return; }
+      hit.p.banned = true;
+      if (!bl.find(b => b.dia === diaOf(hit.p) || b.nick === hit.nick))
+        bl.push({ dia: diaOf(hit.p), nick: hit.nick, reason: reason.value.trim().slice(0, 100), ts: Date.now(), by: me() });
+      saveBans(bl); saveP(hit.nick, hit.p);
+      res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">🔨 ' + esc(hit.nick) + ' забанен. При входе увидит экран блокировки.</div>';
+    }
+    inp.value = ""; reason.value = ""; renderBanList(p);
+  }
+  bBan.onclick = () => doBan(false);
+  bUn.onclick = () => doBan(true);
+  renderBanList(p);
+}
+function renderBanList(p) {
+  const old = p.querySelector("#banList"); if (old) old.remove();
+  const bl = bans();
+  const box = document.createElement("div");
+  box.id = "banList";
+  box.innerHTML = '<div style="font-weight:600;margin:14px 0 4px">⛔ Чёрный список (' + bl.length + ')</div>';
+  if (!bl.length) box.innerHTML += '<div style="opacity:.7">Пусто — все на свободе.</div>';
+  bl.forEach((b, i) => {
+    const r = document.createElement("div");
+    r.style.cssText = "display:flex;justify-content:space-between;align-items:center;background:#20242f;border-radius:12px;padding:10px;margin-top:8px";
+    r.innerHTML = '<div><b>' + esc(b.nick) + '</b> <span style="opacity:.7;font-size:12px">' + esc(b.dia || "") + '</span>' +
+      '<div style="font-size:12px;opacity:.75">' + (b.reason ? "Причина: " + esc(b.reason) + " · " : "") + "выдал: " + esc(b.by || "?") + '</div></div>';
+    const ub = document.createElement("button");
+    ub.textContent = "Разбанить";
+    ub.style.cssText = "padding:6px 10px;border:none;border-radius:8px;background:#2b6cb0;color:#fff;cursor:pointer";
+    ub.onclick = () => {
+      let lst = bans(); lst.splice(i, 1); saveBans(lst);
+      const hit = findPlayer(b.nick); if (hit) { delete hit.p.banned; saveP(hit.nick, hit.p); }
+      renderBanList(p);
+    };
+    r.appendChild(ub); box.appendChild(r);
+  });
+  p.querySelector("#cfgBody").appendChild(box);
+}
+
+/* ---------- 🎖 Должности ---------- */
+function tabRoles(p) {
+  const body = p.querySelector("#cfgBody");
+  const inp = document.createElement("input");
+  inp.placeholder = "ID или ник игрока…";
+  inp.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  body.appendChild(inp);
+  const res = document.createElement("div"); body.appendChild(res);
+  inp.onkeydown = e => { if (e.key === "Enter") show(); };
+  const btn = document.createElement("button");
+  btn.textContent = "Найти";
+  btn.style.cssText = "margin-top:8px;padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  btn.onclick = show;
+  body.appendChild(btn);
+  function show() {
+    const hit = findPlayer(inp.value);
+    if (!hit) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Не найден.</div>'; return; }
+    res.innerHTML = "";
+    const row = playerRow(p, hit);
+    res.appendChild(row);
+    const pr = presets();
+    const rr = document.createElement("div");
+    rr.style.cssText = "display:flex;gap:6px;margin-top:8px;flex-wrap:wrap";
+    [["1", "👤 Участник"], ["2", "🛡 Модератор"], ["3", "🛡 Админ"], ["4", "🛠 Хелпер"], ["0", "Снять всё"]].forEach(o => {
+      const b = document.createElement("button");
+      b.textContent = o[1];
+      b.style.cssText = "padding:8px 12px;border:none;border-radius:10px;cursor:pointer;background:#2b2f3a;color:#eee";
+      b.onclick = () => {
+        const ps = pr[o[0]];
+        if (!ps) { delete hit.p.role; hit.p.tag = ""; hit.p.prefix = ""; hit.p.rank = 1; hit.p.isHelper = false; }
+        else {
+          hit.p.rank = parseInt(o[0], 10);
+          hit.p.role = ps.role; hit.p.tag = ps.tag; hit.p.prefix = ps.prefix;
+          hit.p.isHelper = !!ps.isHelper;
+          if (ps.prefix) hit.p.dia = hit.p.dia ? (ps.prefix + hit.p.dia.slice(hit.p.dia.indexOf("-"))) : (ps.prefix + "-001");
+        }
+        saveP(hit.nick, hit.p);
+        show();
+      };
+      rr.appendChild(b);
+    });
+    res.appendChild(rr);
+  }
+}
+
+/* ---------- ✅ Права ---------- */
+function tabRights(p) {
+  const body = p.querySelector("#cfgBody");
+  const inp = document.createElement("input");
+  inp.placeholder = "ID или ник игрока…";
+  inp.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  body.appendChild(inp);
+  const btn = document.createElement("button");
+  btn.textContent = "Найти";
+  btn.style.cssText = "margin-top:8px;padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  body.appendChild(btn);
+  const res = document.createElement("div"); body.appendChild(res);
+  btn.onclick = () => {
+    const hit = findPlayer(inp.value);
+    if (!hit) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Не найден.</div>'; return; }
+    res.innerHTML = "";
+    res.appendChild(playerRow(p, hit));
+    hit.p.rights = hit.p.rights || {};
+    [["canApprove", "Одобрять заявки на регистрацию"], ["canApproveRename", "Одобрять смену ников"], ["isHelper", "Работать хелпером (служба поддержки)"], ["canBan", "Банить участников"]].forEach(opt => {
+      const cb = document.createElement("label");
+      cb.style.cssText = "display:flex;gap:8px;align-items:center;background:#20242f;border-radius:12px;padding:10px;margin-top:8px;cursor:pointer";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = !!(opt[0] === "isHelper" ? hit.p.isHelper : hit.p.rights[opt[0]]);
+      cb.appendChild(box);
+      cb.appendChild(document.createTextNode(opt[1]));
+      cb.onchange = () => {
+        if (opt[0] === "isHelper") hit.p.isHelper = box.checked;
+        else hit.p.rights[opt[0]] = box.checked;
+        saveP(hit.nick, hit.p);
+      };
+      res.appendChild(cb);
+    });
+  };
+}
+
+/* ---------- 🛠 Тех ---------- */
+function tabTech(p) {
+  const body = p.querySelector("#cfgBody");
+  let bytes = 0;
+  for (let i = 0; i < localStorage.length; i++) bytes += (localStorage.getItem(localStorage.key(i)) || "").length;
+  const info = document.createElement("div");
+  info.style.cssText = "background:#20242f;border-radius:12px;padding:12px;margin-top:8px;line-height:1.7";
+  info.innerHTML = '<b>Состояние сайта</b><br>Профилей: ' + allProfiles().length +
+    '<br>Групп: ' + Object.keys(groupsDB()).length +
+    '<br>Забанено: ' + bans().length +
+    '<br>Размер базы: ~' + Math.round(bytes / 1024) + ' КБ';
+  body.appendChild(info);
+  const sync = document.createElement("button");
+  sync.textContent = "☁️ Синхронизировать с облаком";
+  sync.style.cssText = "margin-top:10px;padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  sync.onclick = () => { if (typeof cloudSave === "function") { cloudSave(); alert("Сохранено в облако."); } else alert("cloudSave не найден."); };
+  body.appendChild(sync);
+}
+
+/* ---------- ПОЛНАЯ блокировка забаненных ---------- */
+function bansNow() { try { return JSON.parse(localStorage.getItem("site_bans") || "[]"); } catch (e) { return []; } }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function isBannedNow() {
+  const n = me(); if (!n) return false;
+  const p = profOf(n);
+  if (p && p.banned) return true;
+  return bansNow().some(b => b.nick === n || (p && b.dia && b.dia === diaOf(p)));
+}
+let lockOv = null;
+function applyFullLock() {
+  const banned = isBannedNow();
+  if (banned && !lockOv) {
+    document.documentElement.style.overflow = "hidden";
+    lockOv = document.createElement("div");
+    lockOv.style.cssText = "position:fixed;inset:0;background:#0d0608;z-index:99999;display:flex;align-items:center;justify-content:center;color:#ffb3b3;text-align:center;font-family:inherit;cursor:not-allowed";
+    lockOv.innerHTML = '<div>⛔<br><br><b style="font-size:22px">Аккаунт заблокирован</b><br>' +
+      '<span style="font-size:14px;opacity:.8">Доступ к сайту для этого аккаунта полностью ограничен.<br>Обратись к администрации.</span></div>';
+    ["click", "mousedown", "keydown", "touchstart", "contextmenu"].forEach(ev =>
+      lockOv.addEventListener(ev, e => e.stopPropagation(), true));
+    document.body.appendChild(lockOv);
+    siteLog("ban", "⛔ Вход забаненного: " + n);
+  } else if (!banned && lockOv) {
+    lockOv.remove(); lockOv = null;
+    document.documentElement.style.overflow = "";
+  }
+}
+/* отсекаем повторную регистрацию с забаненным ником */
+const _si = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function (k, v) {
+  if (k === "site_regreqs") {
+    try {
+      const nu = JSON.parse(v || "[]");
+      const bl = bansNow();
+      const nick = r => (r.nick || r.name || r.login || "").toString();
+      const filtered = nu.filter(r => !bl.some(b => b.nick.toLowerCase() === nick(r).toLowerCase()));
+      if (filtered.length !== nu.length) { v = JSON.stringify(filtered); siteLog("ban", "🚫 Отклонена заявка забаненного: " + nick(nu.find(r => filtered.indexOf(r) < 0) || {})); }
+    } catch (e) {}
+  }
+  return _si(k, v);
+};
+applyFullLock();
+setInterval(applyFullLock, 1500);
+})();
+
+/* ===== ПАТЧ: Логи действий — журнал для создателя, хранение 3 дня ===== */
+(function () {
+const LOG_KEY = "site_logs";
+const MAX_AGE = 3 * 24 * 3600 * 1000;
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function fmt(ts) { try { return new Date(ts).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function logs() { try { return JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); } catch (e) { return []; } }
+function prune(l) { const cut = Date.now() - MAX_AGE; return l.filter(x => x.t > cut).slice(-500); }
+
+window.siteLog = function (type, text) {
+  if (!me()) return;
+  const l = prune(logs());
+  l.push({ t: Date.now(), type: type, text: text });
+  localStorage.setItem(LOG_KEY, JSON.stringify(l));
+};
+
+/* ---------- следим за банами и должностями через localStorage ---------- */
+const _setItem = localStorage.setItem.bind(localStorage);
+localStorage.setItem = function (k, v) {
+  try {
+    if (k === "site_bans") {
+      const old = JSON.parse(localStorage.getItem(k) || "[]");
+      const nu = JSON.parse(v || "[]");
+      if (nu.length > old.length) {
+        nu.forEach(nb => {
+          if (!old.some(o => o.nick === nb.nick))
+            siteLog("ban", "🔨 " + (nb.nick || "?") + (nb.dia ? " (" + nb.dia + ")" : "") +
+              (nb.reason ? " — причина: " + nb.reason : "") + (nb.by ? " · выдал: " + nb.by : ""));
+        });
+      } else if (nu.length < old.length) {
+        old.forEach(ob => { if (!nu.some(o => o.nick === ob.nick)) siteLog("unban", "🕊 Разбанен: " + (ob.nick || "?")); });
+      }
+    } else if (k.indexOf("site_profile_") === 0 && localStorage.getItem(k) && localStorage.getItem(k) !== v) {
+      try {
+        const a = JSON.parse(localStorage.getItem(k)), b = JSON.parse(v);
+        const nick = k.slice(13);
+        const tag = p => (p && (p.tag || p.role)) || "участник";
+        if (tag(a) !== tag(b) || (a.rank || 0) !== (b.rank || 0))
+          siteLog("role", "🎖 " + nick + ": " + tag(a) + " → " + tag(b));
+      } catch (e) {}
+    }
+  } catch (e) {}
+  return _setItem(k, v);
+};
+
+/* ---------- следим за входами и выходами ---------- */
+let lastMe = me() || null;
+setInterval(function () {
+  const n = me() || null;
+  if (n !== lastMe) {
+    if (n) siteLog("in", "🟢 Вход на сайт: " + n);
+    else siteLog("out", "🔴 Выход: " + lastMe);
+    lastMe = n;
+  }
+}, 5000);
+
+/* ---------- кнопка ---------- */
+const logBtn = document.createElement("button");
+logBtn.textContent = "📋";
+logBtn.title = "Журнал логов";
+Object.assign(logBtn.style, { position: "fixed", left: "16px", bottom: "172px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#4d3b2b", color: "#fff", fontSize: "18px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit", display: "none" });
+document.body.appendChild(logBtn);
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+
+let ov = null;
+function closeLog() { if (ov) { ov.remove(); ov = null; } }
+let filter = "all";
+function openLog() {
+  if (!isCreatorOnly()) { alert("Журнал доступен только создателю."); return; }
+  closeLog();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.65)", zIndex: "10060", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeLog(); };
+  render();
+}
+logBtn.onclick = openLog;
+
+function render() {
+  if (!ov) return;
+  const all = prune(logs()).slice().reverse();
+  const shown = all.filter(x => filter === "all" ||
+    (filter === "mod" && (x.type === "ban" || x.type === "unban" || x.type === "role")) ||
+    (filter === "in" && (x.type === "in" || x.type === "out")));
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(560px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+    '<div style="font-weight:700;font-size:18px">📋 Журнал логов</div>' +
+    '<button id="logX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>' +
+    '<div style="opacity:.8;font-size:13px;margin-bottom:8px">Записи старше 3 суток удаляются автоматически. Всего: ' + all.length + '</div>';
+  const nav = document.createElement("div");
+  nav.style.cssText = "display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap";
+  [["all", "Все"], ["mod", "🔨 Модерация"], ["in", "🚪 Входы"]].forEach(f => {
+    const b = document.createElement("button");
+    b.textContent = f[1];
+    b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (filter === f[0] ? "#2b6cb0" : "#232733") + ";color:#eee";
+    b.onclick = () => { filter = f[0]; render(); };
+    nav.appendChild(b);
+  });
+  p.appendChild(nav);
+  const clr = document.createElement("button");
+  clr.textContent = "🧹 Очистить журнал";
+  clr.style.cssText = "padding:8px 14px;border:none;border-radius:10px;background:#3a2b2b;color:#ffb3b3;cursor:pointer;margin-bottom:10px";
+  clr.onclick = () => { if (confirm("Удалить все логи? Отменить нельзя.")) { localStorage.setItem(LOG_KEY, "[]"); render(); } };
+  p.appendChild(clr);
+  const list = document.createElement("div");
+  if (!shown.length) list.innerHTML = '<div style="opacity:.7">Записей нет 📭</div>';
+  shown.forEach(x => {
+    const r = document.createElement("div");
+    r.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px";
+    r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:3px">' + fmt(x.t) + '</div><div>' + esc(x.text) + '</div>';
+    list.appendChild(r);
+  });
+  p.appendChild(list);
+  ov.appendChild(p);
+  p.querySelector("#logX").onclick = closeLog;
+}
+
+setInterval(function () {
+  logBtn.style.display = isCreatorOnly() ? "block" : "none";
+  if (ov && !isCreatorOnly()) closeLog();
+  if (Math.random() < 0.02) localStorage.setItem(LOG_KEY, JSON.stringify(prune(logs())));
+}, 5000);
+localStorage.setItem(LOG_KEY, JSON.stringify(prune(logs())));
+})();
+
+/* ===== ПАТЧ: Жалобы на пользователей ===== */
+(function () {
+const REP_KEY = "site_reports";
+const MAX_DAY = 5;
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function reports() { try { return JSON.parse(localStorage.getItem(REP_KEY) || "[]"); } catch (e) { return []; } }
+function saveR(l) { localStorage.setItem(REP_KEY, JSON.stringify(l)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function allProfiles() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
+    }
+  }
+  return out;
+}
+function diaOf(p) {
+  const c = p.dia || p.uid || p.ID || p.id;
+  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+function findPlayer(q) {
+  q = (q || "").trim().toLowerCase(); if (!q) return null;
+  let hit = allProfiles().find(x => diaOf(x.p).toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase().indexOf(q) >= 0);
+  return hit || null;
+}
+function isBoss() {
+  const n = me(); if (!n) return false;
+  if (typeof isCreator === "function" && isCreator()) return true;
+  try { const p = getProfile(n); return p && (p.rank >= 3 || p.role === "admin"); } catch (e) { return false; }
+}
+
+/* ---------- кнопка ⚠️ для всех ---------- */
+const repBtn = document.createElement("button");
+repBtn.textContent = "⚠️";
+repBtn.title = "Пожаловаться на пользователя";
+Object.assign(repBtn.style, { position: "fixed", left: "16px", bottom: "224px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#4d3b2b", color: "#fff", fontSize: "17px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit" });
+document.body.appendChild(repBtn);
+
+let ov = null;
+function closeRep() { if (ov) { ov.remove(); ov = null; } }
+function shell(btn) {
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(480px,92vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  ov.appendChild(p);
+  return p;
+}
+function openRep() {
+  const n = me();
+  if (!n) { alert("Пожаловаться могут только участники сайта."); return; }
+  closeRep();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.65)", zIndex: "10060", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeRep(); };
+  const p = shell();
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">' +
+    '<div style="font-weight:700;font-size:18px">⚠️ Пожаловаться на пользователя</div>' +
+    '<button id="repX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+  p.querySelector("#repX").onclick = closeRep;
+  const inp = document.createElement("input");
+  inp.placeholder = "ID игрока (U-003) или ник…";
+  inp.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  p.appendChild(inp);
+  let reason = "";
+  const rBox = document.createElement("div");
+  rBox.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:8px";
+  [["Спам", "📢"], ["Оскорбления", "🤬"], ["Обман", "🎭"], ["Читерство", "🕹"], ["Другое", "❓"]].forEach(r => {
+    const b = document.createElement("button");
+    b.textContent = r[1] + " " + r[0];
+    b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:#232733;color:#eee";
+    b.onclick = () => { reason = r[0]; rBox.querySelectorAll("button").forEach(x => x.style.background = "#232733"); b.style.background = "#2b6cb0"; };
+    rBox.appendChild(b);
+  });
+  p.appendChild(rBox);
+  const txt = document.createElement("textarea");
+  txt.placeholder = "Расскажи, что случилось (необязательно)…";
+  txt.style.cssText = "width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+  p.appendChild(txt);
+  const res = document.createElement("div"); p.appendChild(res);
+  const send = document.createElement("button");
+  send.textContent = "📨 Отправить жалобу";
+  send.style.cssText = "margin-top:10px;padding:11px 20px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer;width:100%";
+  send.onclick = function () {
+    const hit = findPlayer(inp.value);
+    if (!hit) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Игрок не найден. Введи точный ID или ник.</div>'; return; }
+    if (hit.nick === n) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">На себя жаловаться не нужно 🙂</div>'; return; }
+    if (!reason) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Выбери причину жалобы.</div>'; return; }
+    const today = reports().filter(x => x.by === n && x.t > Date.now() - 24 * 3600 * 1000);
+    if (today.length >= MAX_DAY) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Лимит: не больше ' + MAX_DAY + ' жалоб в сутки.</div>'; return; }
+    const l = reports();
+    l.push({ t: Date.now(), by: n, nick: hit.nick, dia: diaOf(hit.p), reason: reason, text: txt.value.trim().slice(0, 300), done: false });
+    saveR(l);
+    if (typeof siteLog === "function") siteLog("report", "⚠️ Жалоба от " + n + " на " + hit.nick + " — " + reason);
+    res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ Жалоба отправлена администрации. Спасибо!</div>';
+    inp.value = ""; reason = ""; rBox.querySelectorAll("button").forEach(x => x.style.background = "#232733");
+    setTimeout(closeRep, 1200);
+  };
+  p.appendChild(send);
+}
+repBtn.onclick = openRep;
+
+/* ---------- кнопка ⚖️ для создателя и админов ---------- */
+const modBtn = document.createElement("button");
+modBtn.textContent = "⚖️";
+modBtn.title = "Жалобы (модерация)";
+Object.assign(modBtn.style, { position: "fixed", left: "16px", bottom: "276px", zIndex: "10030", width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "#2b4d3b", color: "#fff", fontSize: "17px", cursor: "pointer", boxShadow: "0 4px 16px rgba(0,0,0,.4)", fontFamily: "inherit", display: "none" });
+document.body.appendChild(modBtn);
+const newBadge = document.createElement("span");
+newBadge.style.cssText = "position:absolute;top:-4px;right:-4px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 5px;display:none";
+modBtn.appendChild(newBadge);
+
+function refreshBadge() {
+  modBtn.style.position = "fixed";
+  const open = reports().filter(x => !x.done).length;
+  newBadge.style.display = open ? "block" : "none";
+  newBadge.textContent = open;
+  modBtn.style.display = isBoss() ? "block" : "none";
+}
+setInterval(refreshBadge, 3000);
+refreshBadge();
+
+function openMod() {
+  if (!isBoss()) return;
+  closeRep();
+  ov = document.createElement("div");
+  Object.assign(ov.style, { position: "fixed", inset: "0", background: "rgba(0,0,0,.65)", zIndex: "10060", display: "flex", alignItems: "center", justifyContent: "center" });
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeRep(); };
+  render();
+  function render() {
+    const all = reports().slice().reverse();
+    const p = shell();
+    p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+      '<div style="font-weight:700;font-size:18px">⚖️ Жалобы (' + all.length + ')</div>' +
+      '<button id="modX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+    p.querySelector("#modX").onclick = closeRep;
+    const clr = document.createElement("button");
+    clr.textContent = "🧹 Удалить обработанные";
+    clr.style.cssText = "padding:8px 14px;border:none;border-radius:10px;background:#3a2b2b;color:#ffb3b3;cursor:pointer;margin-bottom:10px";
+    clr.onclick = () => { saveR(reports().filter(x => !x.done)); render(); };
+    p.appendChild(clr);
+    if (!all.length) p.innerHTML += '<div style="opacity:.7">Жалоб нет 📭 Все спокойны.</div>';
+    all.forEach(r => {
+      const card = document.createElement("div");
+      card.style.cssText = "background:#20242f;border-radius:12px;padding:12px;margin-top:8px" + (r.done ? ";opacity:.55" : "");
+      card.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
+        '<div><b>' + esc(r.nick) + '</b>' + (r.dia ? ' <span style="opacity:.7;font-size:12px">' + esc(r.dia) + '</span>' : "") +
+        ' <span style="font-size:12px;background:#3a2b2b;color:#ffb3b3;border-radius:8px;padding:2px 8px;margin-left:4px">' + esc(r.reason) + '</span></div>' +
+        '<div style="font-size:12px;opacity:.7">от: ' + esc(r.by || "?") + (r.done ? " · обработана ✔" : "") + '</div></div>' +
+        (r.text ? '<div style="font-size:13px;opacity:.85;margin-top:6px">«' + esc(r.text) + '»</div>' : "");
+      if (!r.done) {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;gap:6px;margin-top:8px";
+        const bBan = document.createElement("button");
+        bBan.textContent = "🔨 Забанить";
+        bBan.style.cssText = "padding:8px 12px;border:none;border-radius:10px;background:#8b2f2f;color:#fff;cursor:pointer";
+        bBan.onclick = () => {
+          if (!confirm("Забанить " + r.nick + "?")) return;
+          let bl = [];
+          try { bl = JSON.parse(localStorage.getItem("site_bans") || "[]"); } catch (e) {}
+          const hit = findPlayer(r.nick);
+          if (hit) {
+            hit.p.banned = true;
+            localStorage.setItem("site_profile_" + hit.nick, JSON.stringify(hit.p));
+          }
+          if (!bl.some(b => b.nick === r.nick))
+            bl.push({ dia: r.dia || (hit ? diaOf(hit.p) : ""), nick: r.nick, reason: "Жалоба: " + r.reason, ts: Date.now(), by: me() });
+          localStorage.setItem("site_bans", JSON.stringify(bl));
+          r.done = true;
+          const rest = reports(); rest.forEach(x => { if (x.t === r.t) x.done = true; });
+          saveR(rest);
+          if (typeof siteLog === "function") siteLog("ban", "🔨 Бан по жалобе: " + r.nick + " — " + r.reason + " · выдал: " + me());
+          render();
+        };
+        const bDone = document.createElement("button");
+        bDone.textContent = "✔ Рассмотрено";
+        bDone.style.cssText = "padding:8px 12px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+        bDone.onclick = () => { r.done = true; const rest = reports(); rest.forEach(x => { if (x.t === r.t) x.done = true; }); saveR(rest); render(); };
+        row.appendChild(bBan); row.appendChild(bDone);
+        card.appendChild(row);
+      }
+      p.appendChild(card);
+    });
+  }
+}
+modBtn.onclick = openMod;
+})();
 
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками и могилками) ===== */
 setInterval(function () {
