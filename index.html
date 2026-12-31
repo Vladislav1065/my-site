@@ -5556,30 +5556,232 @@ function openEditor(nick) {
   ov.appendChild(f);
 }
 
-/* ---------- кнопка 👤 + поиск чужого профиля ---------- */
-const pBtn = document.createElement("button");
-pBtn.textContent = "👤";
-pBtn.title = "Профиль";
-pBtn.style.cssText = "position:fixed;left:16px;bottom:484px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#3b2b4d;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit;display:none";
-document.body.appendChild(pBtn);
-setInterval(function () { pBtn.style.display = me() ? "block" : "none"; }, 3000);
-pBtn.onclick = function () {
-  const n = me(); if (!n) return;
-  const q = prompt("Чей профиль открыть? (пусто = свой)", "");
-  if (q === null) return;
-  if (!q.trim()) { openProfile(n); return; }
-  let target = q.trim();
-  if (!profOf(target)) {
-    const found = [];
+/* ---------- профиль открывается кликом по нику в списке участников ---------- */
+(function bindProfileClicks() {
+  function bind() {
+    const nicks = new Set();
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.indexOf("site_profile_") === 0 && k.slice(13).toLowerCase().indexOf(target.toLowerCase()) >= 0) found.push(k.slice(13));
+      if (k && k.indexOf("site_profile_") === 0) nicks.add(k.slice(13));
     }
-    if (found.length === 1) target = found[0];
-    else if (found.length > 1) { target = prompt("Найдено несколько: " + found.join(", ") + ". Напиши точный ник:", found[0]) || ""; if (!profOf(target)) return; }
-    else { alert("Профиль не найден."); return; }
+    if (!nicks.size) return;
+    document.querySelectorAll("body *").forEach(function (el) {
+      if (el.dataset && el.dataset.pfBound) return;
+      if (el.children.length !== 0) return;
+      if (el.closest && el.closest("#siteContactsFooter")) return;
+      if (el.closest && el.closest("#profileOverlay")) return;
+      const t = (el.textContent || "").trim();
+      if (nicks.has(t)) {
+        el.dataset.pfBound = "1";
+        el.style.cursor = "pointer";
+        el.addEventListener("click", function (e) { e.stopPropagation(); openProfile(t); });
+      }
+    });
   }
-  openProfile(target);
+ bind();
+setInterval(bind, 5000);
+})();
+})();  
+
+/* ===== ПАТЧ: Бот «Банк» — магазин: ник, тег, радуга ===== */
+(function () {
+const BANK_NAME = "Банк";
+const BANK_KEY = "site_bankmsgs";
+const PRICE_NICK = 500;     /* смена ника 🪙 */
+const PRICE_TAG = 300;      /* свой тег 🪙 */
+const PRICE_RAINBOW = 1000; /* радужный ник 🪙 */
+const FORBIDDEN_TAGS = ["Создатель", "Owner", "Админ", "Администратор", "Модератор"];
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function saveP(n, p) { p._ts = Date.now(); localStorage.setItem("site_profile_" + n, JSON.stringify(p)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function balOf(n) { const p = profOf(n); return p && typeof p.balance === "number" ? p.balance : 0; }
+function msgs() { try { return JSON.parse(localStorage.getItem(BANK_KEY) || "[]"); } catch (e) { return []; } }
+function saveM(l) { localStorage.setItem(BANK_KEY, JSON.stringify(l.slice(-300))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function reply(to, text) { const l = msgs(); l.push({ t: Date.now(), to: to, from: "bank", text: text }); saveM(l); }
+function histPush(who, d, why) {
+  try {
+    const l = JSON.parse(localStorage.getItem("site_moneyhist") || "[]");
+    l.push({ t: Date.now(), who: who, d: d, why: why });
+    localStorage.setItem("site_moneyhist", JSON.stringify(l.slice(-300)));
+  } catch (e) {}
+}
+
+/* ---------- смена ника: переносим профиль и упоминания ---------- */
+function renameNick(oldN, newN) {
+  const p = profOf(oldN); if (!p) return false;
+  localStorage.setItem("site_profile_" + newN, JSON.stringify(p));
+  localStorage.removeItem("site_profile_" + oldN);
+  try {
+    const users = JSON.parse(localStorage.getItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users") || "{}");
+    if (users[oldN] && !users[newN]) { users[newN] = users[oldN]; delete users[oldN]; localStorage.setItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users", JSON.stringify(users)); }
+  } catch (e) {}
+  try {
+    const groups = JSON.parse(localStorage.getItem(typeof LS_GROUPS !== "undefined" ? LS_GROUPS : "site_groups") || "{}");
+    Object.keys(groups).forEach(function (g) {
+      const gr = groups[g];
+      if (Array.isArray(gr.members)) gr.members = gr.members.map(m => m === oldN ? newN : m);
+      if (Array.isArray(gr.admins)) gr.admins = gr.admins.map(m => m === oldN ? newN : m);
+      if (Array.isArray(gr.messages)) gr.messages.forEach(msg => { if (msg.author === oldN) msg.author = newN; });
+    });
+    localStorage.setItem(typeof LS_GROUPS !== "undefined" ? LS_GROUPS : "site_groups", JSON.stringify(groups));
+  } catch (e) {}
+  try {
+    const bans = JSON.parse(localStorage.getItem("site_bans") || "[]");
+    bans.forEach(b => { if (b.nick === oldN) b.nick = newN; });
+    localStorage.setItem("site_bans", JSON.stringify(bans));
+  } catch (e) {}
+  try { localStorage.setItem("site_current", newN); } catch (e) {}
+  if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+  return true;
+}
+
+/* ---------- радужный ник ---------- */
+const rSt = document.createElement("style");
+rSt.textContent = "@keyframes siteRainbow{0%{color:#ff5f5f}17%{color:#ffb35f}33%{color:#ffe75f}50%{color:#6bff7c}67%{color:#5fc9ff}83%{color:#a05fff}100%{color:#ff5f5f}} .siteRainbowNick{animation:siteRainbow 3s linear infinite;font-weight:700}";
+document.head.appendChild(rSt);
+setInterval(function () {
+  const rainbow = new Set();
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p && p.rainbow) rainbow.add(k.slice(13)); } catch (e) {}
+    }
+  }
+  document.querySelectorAll("body *").forEach(function (el) {
+    if (el.children.length !== 0) return;
+    const t = (el.textContent || "").trim();
+    if (rainbow.has(t)) el.classList.add("siteRainbowNick");
+    else if (el.classList.contains("siteRainbowNick") && !rainbow.has(t)) el.classList.remove("siteRainbowNick");
+  });
+}, 5000);
+
+/* ---------- обработка команд ---------- */
+function process(cmd, n) {
+  const parts = cmd.trim().split(/\s+/);
+  const c = (parts[0] || "").toLowerCase();
+  if (c === "/магазин" || c === "/shop") {
+    reply(n, "🛒 <b>Магазин Банка</b>\n" +
+      "• /ник НовоеИмя — смена ника — <b>" + PRICE_NICK + " 🪙</b>\n" +
+      "• /тег текст — свой тег под ником — <b>" + PRICE_TAG + " 🪙</b>\n" +
+      "• /радуга — радужный ник навсегда — <b>" + PRICE_RAINBOW + " 🪙</b>\n" +
+      "Твой баланс: " + balOf(n) + " 🪙. Напиши команду с нужным аргументом.");
+    return;
+  }
+  if (c === "/помощь") { reply(n, "🏦 Я Банк. Команды: /магазин — товары, /ник Имя — сменить ник, /тег текст — купить тег, /радуга — радужный ник."); return; }
+  if (c === "/ник") {
+    const newN = parts.slice(1).join(" ");
+    if (!newN) { reply(n, "Укажи новый ник: /ник НовоеИмя"); return; }
+    if (newN.length < 2 || newN.length > 20 || /[<>"]/.test(newN)) { reply(n, "Ник должен быть от 2 до 20 символов, без символов <> \""); return; }
+    if (profOf(newN)) { reply(n, "Ник «" + esc(newN) + "» уже занят 🙅"); return; }
+    if (balOf(n) < PRICE_NICK) { reply(n, "Не хватает 🪙: смена ника стоит " + PRICE_NICK + ", у тебя " + balOf(n) + "."); return; }
+    const p = profOf(n);
+    p.balance -= PRICE_NICK;
+    renameNick(n, newN);
+    histPush(newN, -PRICE_NICK, "Смена ника (" + n + " → " + newN + ")");
+    if (typeof siteLog === "function") siteLog("money", "🏦 Смена ника: " + n + " → " + newN + " (−" + PRICE_NICK + " 🪙)");
+    reply(newN, "✅ Ник сменён: теперь ты <b>" + esc(newN) + "</b>. Списано " + PRICE_NICK + " 🪙. Остаток: " + balOf(newN) + " 🪙");
+    return;
+  }
+  if (c === "/тег") {
+    const tag = parts.slice(1).join(" ");
+    if (!tag) { reply(n, "Укажи текст тега: /тег Геймер"); return; }
+    if (tag.length > 20) { reply(n, "Тег не длиннее 20 символов."); return; }
+    if (FORBIDDEN_TAGS.some(f => tag.toLowerCase() === f.toLowerCase())) { reply(n, "Этот тег покупать нельзя 🚫"); return; }
+    if (balOf(n) < PRICE_TAG) { reply(n, "Не хватает 🪙: тег стоит " + PRICE_TAG + ", у тебя " + balOf(n) + "."); return; }
+    const p = profOf(n);
+    p.balance -= PRICE_TAG;
+    p.tag = tag;
+    saveP(n, p);
+    histPush(n, -PRICE_TAG, "Покупка тега «" + tag + "»");
+    if (typeof siteLog === "function") siteLog("money", "🏦 Тег «" + tag + "» куплен: " + n + " (−" + PRICE_TAG + " 🪙)");
+    reply(n, "✅ Тег <b>«" + esc(tag) + "»</b> активирован! Он виден в твоём профиле. Остаток: " + balOf(n) + " 🪙");
+    return;
+  }
+  if (c === "/радуга") {
+    const p = profOf(n);
+    if (p && p.rainbow) { reply(n, "У тебя уже радужный ник 🌈"); return; }
+    if (balOf(n) < PRICE_RAINBOW) { reply(n, "Не хватает 🪙: радуга стоит " + PRICE_RAINBOW + ", у тебя " + balOf(n) + "."); return; }
+    p.balance -= PRICE_RAINBOW;
+    p.rainbow = true;
+    saveP(n, p);
+    histPush(n, -PRICE_RAINBOW, "Покупка радужного ника");
+    if (typeof siteLog === "function") siteLog("money", "🏦 Радужный ник: " + n + " (−" + PRICE_RAINBOW + " 🪙)");
+    reply(n, "🌈 Готово! Твой ник теперь переливается всеми цветами. Остаток: " + balOf(n) + " 🪙");
+    return;
+  }
+  reply(n, "Не понял команду 🙂 Напиши <b>/магазин</b> или <b>/помощь</b>");
+}
+
+/* ---------- кнопка 🏦 и чат с Банком ---------- */
+const bBtn = document.createElement("button");
+bBtn.textContent = "🏦";
+bBtn.title = "Банк";
+bBtn.style.cssText = "position:fixed;left:16px;bottom:484px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#4d3b2b;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit;display:none";
+document.body.appendChild(bBtn);
+setInterval(function () { bBtn.style.display = me() ? "block" : "none"; }, 3000);
+
+let ov = null;
+function closeBank() { if (ov) { ov.remove(); ov = null; } }
+bBtn.onclick = function () {
+  const n = me(); if (!n) { alert("Банк доступен участникам сайта."); return; }
+  closeBank();
+  ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeBank(); };
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(480px,94vw)", maxHeight: "84vh", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit", display: "flex", flexDirection: "column" });
+  const head = document.createElement("div");
+  head.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+    '<div><b style="font-size:17px">🏦 Банк</b> <span style="font-size:12px;opacity:.7">баланс: ' + balOf(n).toLocaleString("ru-RU") + ' 🪙</span></div>' +
+    '<button id="bkX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>' +
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' +
+    '<button data-c="/магазин" style="padding:7px 12px;border-radius:9px;border:1px solid #333a48;background:#232733;color:#eee;cursor:pointer;font-size:13px">🛒 Магазин</button>' +
+    '<button data-c="/радуга" style="padding:7px 12px;border-radius:9px;border:1px solid #333a48;background:#232733;color:#eee;cursor:pointer;font-size:13px">🌈 Радуга (' + PRICE_RAINBOW + ' 🪙)</button>' +
+    '</div>';
+  p.appendChild(head);
+  p.querySelector("#bkX").onclick = closeBank;
+  const log = document.createElement("div");
+  log.style.cssText = "flex:1;overflow-y:auto;min-height:220px";
+  p.appendChild(log);
+  function renderLog() {
+    const list = msgs().filter(m => m.to === n).slice().reverse().slice(0, 50);
+    log.innerHTML = "";
+    if (!list.length) log.innerHTML = '<div style="opacity:.7">Привет! Я Банк 🏦 Напиши <b>/магазин</b>, чтобы посмотреть товары.</div>';
+    list.forEach(m => {
+      const r = document.createElement("div");
+      const mine = m.from === "user";
+      r.style.cssText = "background:" + (mine ? "#2b6cb0" : "#20242f") + ";border-radius:12px;padding:10px;margin-top:8px;max-width:85%;" + (mine ? "margin-left:auto" : "");
+      r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:3px">' + (mine ? "🧑 ты" : "🏦 Банк") + '</div><div>' + esc(m.text) + '</div>';
+      log.appendChild(r);
+    });
+    log.scrollTop = log.scrollHeight;
+  }
+  renderLog();
+  const inRow = document.createElement("div");
+  inRow.style.cssText = "display:flex;gap:8px;margin-top:10px";
+  const inp = document.createElement("input");
+  inp.placeholder = "/магазин, /ник Имя, /тег текст…";
+  inp.style.cssText = "flex:1;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+  const send = document.createElement("button");
+  send.textContent = "➤";
+  send.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  function doSend() {
+    const t = inp.value.trim(); if (!t) return;
+    const l = msgs(); l.push({ t: Date.now(), to: me(), from: "user", text: t.slice(0, 300) }); saveM(l);
+    inp.value = "";
+    renderLog();
+    process(t, me());
+    setTimeout(renderLog, 50);
+  }
+  send.onclick = doSend;
+  inp.onkeydown = e => { if (e.key === "Enter") doSend(); };
+  inRow.appendChild(inp); inRow.appendChild(send);
+  p.appendChild(inRow);
+  p.querySelectorAll("[data-c]").forEach(b => b.onclick = function () { inp.value = this.getAttribute("data-c"); doSend(); });
+  ov.appendChild(p);
 };
 })();
 
