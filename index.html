@@ -5409,6 +5409,180 @@ function render() {
 }
 })();
 
+/* ===== ПАТЧ: Профиль v2 — обложка, аватар, баланс, должность, соцсети ===== */
+(function () {
+const COVERS = [
+  { name: "Ночь", css: "linear-gradient(135deg,#1a1f36,#2b3b6b)" },
+  { name: "Закат", css: "linear-gradient(135deg,#3b1f4d,#8b3b5b)" },
+  { name: "Лес", css: "linear-gradient(135deg,#14301f,#2b6b4d)" },
+  { name: "Море", css: "linear-gradient(135deg,#12333b,#2b6b8b)" },
+  { name: "Огонь", css: "linear-gradient(135deg,#3b1414,#8b4b2b)" },
+  { name: "Космос", css: "linear-gradient(135deg,#0d0d1f,#3b1f5b)" }
+];
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function saveP(n, p) { p._ts = Date.now(); localStorage.setItem("site_profile_" + n, JSON.stringify(p)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function diaOf(p) {
+  const c = p.dia || p.uid || p.ID || p.id;
+  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+/* должность — ищем по разным вероятным именам поля */
+function posOf(p) {
+  const v = p.pos || p.position || p.dolzh || p.dolzhnost || p.job;
+  return (typeof v === "string" && v.trim()) ? v.trim() : "";
+}
+function coverOf(p) {
+  if (p.cover && /^https?:/i.test(p.cover)) return p.cover;
+  if (p.cover) { const f = COVERS.find(c => c.name === p.cover); if (f) return f.css; }
+  return COVERS[0].css;
+}
+function avatarOf(p) {
+  return (p.avatar && /^https?:/i.test(p.avatar)) ? p.avatar : "";
+}
+function emojiOf(p) { return p.avatar && !/^https?:/i.test(p.avatar) ? p.avatar : "👤"; }
+
+/* ---------- просмотр профиля ---------- */
+function openProfile(nick) {
+  const p = profOf(nick);
+  if (!p) { alert("Профиль не найден."); return; }
+  const isMine = nick === me();
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10070;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const card = document.createElement("div");
+  Object.assign(card.style, { width: "min(520px,94vw)", maxHeight: "88vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  const cov = coverOf(p);
+  const av = avatarOf(p);
+  const emj = emojiOf(p);
+  let html = '<div style="height:140px;background:' + cov + ';background-size:cover;background-position:center;border-radius:18px 18px 0 0;position:relative">' +
+    '<button id="pfX" style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,.4);border:none;color:#fff;border-radius:10px;width:32px;height:32px;cursor:pointer;font-size:16px">✕</button></div>' +
+    '<div style="padding:0 18px 18px;position:relative">';
+  html += '<div style="margin-top:-44px;display:flex;align-items:flex-end;gap:12px">' +
+    (av
+      ? '<img src="' + esc(av) + '" style="width:88px;height:88px;border-radius:50%;object-fit:cover;border:3px solid #171a21">'
+      : '<div style="width:88px;height:88px;border-radius:50%;background:#2b3244;border:3px solid #171a21;display:flex;align-items:center;justify-content:center;font-size:40px">' + emj + '</div>') +
+    '<div style="padding-bottom:6px"><div style="font-size:20px;font-weight:800">' + esc(nick) + '</div>' +
+    (diaOf(p) ? '<div style="font-size:12px;opacity:.7">' + esc(diaOf(p)) + '</div>' : "") + '</div></div>';
+  const pos = posOf(p);
+  if (pos) html += '<div style="margin-top:8px;display:inline-block;background:#2b4d3b;color:#9be8b0;border-radius:9px;padding:4px 12px;font-size:13px;font-weight:700">🏅 ' + esc(pos) + '</div>';
+  const bal = typeof p.balance === "number" ? p.balance : 0;
+  html += '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' +
+    '<div style="flex:1;min-width:140px;background:#1c212b;border-radius:12px;padding:10px;text-align:center"><div style="font-size:12px;opacity:.7">Баланс</div><div style="font-size:18px;font-weight:800;color:#ffd97a">' + bal.toLocaleString("ru-RU") + ' 🪙</div></div>' +
+    (p.age ? '<div style="flex:1;min-width:140px;background:#1c212b;border-radius:12px;padding:10px;text-align:center"><div style="font-size:12px;opacity:.7">Возраст</div><div style="font-size:18px;font-weight:800">' + esc(p.age) + '</div></div>' : "") +
+    '</div>';
+  const hasVk = p.vk && String(p.vk).trim();
+  const hasTg = p.tg && String(p.tg).trim();
+  if (hasVk || hasTg) {
+    html += '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">';
+    if (hasVk) html += '<a href="' + esc(/^https?:/i.test(p.vk) ? p.vk : "https://vk.com/" + p.vk) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:9px 16px;border-radius:10px;background:#2b6cb0;color:#fff;font-size:14px">🟦 ВКонтакте</a>';
+    if (hasTg) html += '<a href="' + esc(/^https?:/i.test(p.tg) ? p.tg : "https://t.me/" + String(p.tg).replace(/^@/, "")) + '" target="_blank" rel="noopener" style="text-decoration:none;padding:9px 16px;border-radius:10px;background:#2b6cb0;color:#fff;font-size:14px">✈️ Telegram</a>';
+    html += '</div>';
+  } else {
+    html += '<div style="opacity:.5;font-size:13px;margin-top:12px">Соцсети не указаны</div>';
+  }
+  if (isMine) html += '<button id="pfEdit" style="margin-top:14px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer;font-size:14px">✎ Редактировать профиль</button>';
+  html += '</div>';
+  card.innerHTML = html;
+  ov.appendChild(card);
+  card.querySelector("#pfX").onclick = () => ov.remove();
+  const eb = card.querySelector("#pfEdit");
+  if (eb) eb.onclick = function () { ov.remove(); openEditor(nick); };
+}
+window.openProfile = openProfile;
+
+/* ---------- редактор профиля ---------- */
+function openEditor(nick) {
+  const p = profOf(nick); if (!p) return;
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:10080;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const f = document.createElement("div");
+  Object.assign(f.style, { width: "min(480px,92vw)", maxHeight: "86vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  f.innerHTML = '<div style="font-weight:700;font-size:17px;margin-bottom:10px">✎ Редактирование профиля</div>';
+  const mk = (label, ph, val) => {
+    const w = document.createElement("div");
+    w.innerHTML = '<div style="font-size:12px;opacity:.7;margin-top:10px">' + label + '</div>';
+    const i = document.createElement("input");
+    i.placeholder = ph; i.value = val || "";
+    i.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:4px";
+    w.appendChild(i); f.appendChild(w); return i;
+  };
+  const iAv = mk("Аватар: ссылка на картинку ИЛИ один эмодзи (например 🐱)", "https://… или 🐱", p.avatar || "");
+  const iCov = mk("Обложка: ссылка на картинку или пусто — выбери градиент ниже", "https://…", /^https?:/i.test(p.cover || "") ? p.cover : "");
+  const gWrap = document.createElement("div");
+  gWrap.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
+  let pick = COVERS.find(c => c.name === p.cover) || COVERS[0];
+  COVERS.forEach(c => {
+    const b = document.createElement("button");
+    b.title = c.name;
+    b.style.cssText = "width:44px;height:30px;border-radius:8px;border:2px solid " + (c.name === pick.name ? "#2b6cb0" : "transparent") + ";cursor:pointer;background:" + c.css;
+    b.onclick = () => { pick = c; gWrap.querySelectorAll("button").forEach(x => x.style.borderColor = "transparent"); b.style.borderColor = "#2b6cb0"; };
+    gWrap.appendChild(b);
+  });
+  f.appendChild(gWrap);
+  const iAge = mk("Возраст (по желанию)", "13", p.age || "");
+  const iVk = mk("ВКонтакте (по желанию): ссылка или просто ник", "vk.com/…", p.vk || "");
+  const iTg = mk("Telegram (по желанию): ссылка или @ник", "@username", p.tg || "");
+  const res = document.createElement("div"); f.appendChild(res);
+  const row = document.createElement("div");
+  row.style.cssText = "display:flex;gap:8px;margin-top:14px";
+  const bOk = document.createElement("button");
+  bOk.textContent = "✔ Сохранить";
+  bOk.style.cssText = "flex:1;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  const bX = document.createElement("button");
+  bX.textContent = "Отмена";
+  bX.style.cssText = "padding:11px 16px;border:none;border-radius:10px;background:#232733;color:#eee;cursor:pointer";
+  row.appendChild(bOk); row.appendChild(bX); f.appendChild(row);
+  bX.onclick = () => ov.remove();
+  bOk.onclick = function () {
+    const av = iAv.value.trim();
+    if (av && !/^https?:/i.test(av) && av.length > 4) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Аватар: ссылка https://… или один эмодзи.</div>'; return; }
+    p.avatar = av || "";
+    const cv = iCov.value.trim();
+    p.cover = /^https?:/i.test(cv) ? cv : pick.name;
+    const age = parseInt(iAge.value, 10);
+    p.age = (age >= 5 && age <= 99) ? age : "";
+    p.vk = iVk.value.trim();
+    p.tg = iTg.value.trim();
+    saveP(nick, p);
+    if (typeof siteLog === "function") siteLog("profile", "✎ Профиль обновлён: " + nick);
+    ov.remove();
+    openProfile(nick);
+  };
+  ov.appendChild(f);
+}
+
+/* ---------- кнопка 👤 + поиск чужого профиля ---------- */
+const pBtn = document.createElement("button");
+pBtn.textContent = "👤";
+pBtn.title = "Профиль";
+pBtn.style.cssText = "position:fixed;left:16px;bottom:484px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#3b2b4d;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit;display:none";
+document.body.appendChild(pBtn);
+setInterval(function () { pBtn.style.display = me() ? "block" : "none"; }, 3000);
+pBtn.onclick = function () {
+  const n = me(); if (!n) return;
+  const q = prompt("Чей профиль открыть? (пусто = свой)", "");
+  if (q === null) return;
+  if (!q.trim()) { openProfile(n); return; }
+  let target = q.trim();
+  if (!profOf(target)) {
+    const found = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf("site_profile_") === 0 && k.slice(13).toLowerCase().indexOf(target.toLowerCase()) >= 0) found.push(k.slice(13));
+    }
+    if (found.length === 1) target = found[0];
+    else if (found.length > 1) { target = prompt("Найдено несколько: " + found.join(", ") + ". Напиши точный ник:", found[0]) || ""; if (!profOf(target)) return; }
+    else { alert("Профиль не найден."); return; }
+  }
+  openProfile(target);
+};
+})();
+
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками, могилками, жалобами и логами) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
