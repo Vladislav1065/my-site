@@ -6003,7 +6003,7 @@ const GROUPS = [
   ]},
   { name: "🛡 Помощь и порядок", rows: [
     { emo: "⚠️", title: "Пожаловаться", desc: "Отправить жалобу на игрока модерации", btn: "⚠️" },
-    { emo: "❓", title: "Вопрос хелперу", desc: "Задать вопрос администрации сайта", btn: "❓" }
+    { emo: "❓", title: "Помощь", desc: "Как всё устроено: профиль, банк, монеты, жалобы", act: function () { openHelp(); } }
   ]},
   { name: "🎵 Развлечения", rows: [
     { emo: "🎵", title: "Музыка", desc: "Плеер и треки сайта", btn: "🎵" }
@@ -6029,11 +6029,57 @@ function findBtn(emo) {
   }
   return null;
 }
+/* кнопки, которые НЕ прячем (впиши сюда эмодзи, если что-то нужное пропадёт) */
+const KEEP_EMO = [];
+
 function hideOld() {
-  HIDE_EMO.forEach(e => {
-    const b = findBtn(e);
-    if (b) { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
+  document.querySelectorAll("button").forEach(function (b) {
+    if (b === hub) return;
+    const t = (b.textContent || "").trim();
+    if (KEEP_EMO.indexOf(t) >= 0) return;
+    const cs = getComputedStyle(b);
+    if (cs.position === "fixed") { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
   });
+}
+
+/* ---------- окно помощи ---------- */
+function openHelp() {
+  const ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) ov.remove(); };
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(500px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+    '<div><b style="font-size:17px">❓ Помощь</b> <span style="font-size:12px;opacity:.7">нажми на вопрос, чтобы раскрыть</span></div>' +
+    '<button id="hX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+  p.querySelector("#hX").onclick = () => ov.remove();
+  const QA = [
+    { q: "👤 Как создать и настроить профиль", a: "Открой меню сайта (белый кружок) → «Мой профиль». Нажми «✎ Редактировать»: можно выбрать обложку (картинка по ссылке или один из готовых градиентов), аватар (ссылка или эмодзи), вписать возраст и свои ВКонтакте и Telegram — по желанию. Профиль виден другим: они открывают его кликом по твоему нику в списке участников." },
+    { q: "💰 Как заработать монеты", a: "Открой меню → «Кошелёк» и забери ежедневный бонус — он доступен раз в день. Также монеты может начислить создатель сайта за помощь, конкурсы и активность. Потратить их можно в Банке." },
+    { q: "🏦 Как купить тег или радужный ник", a: "Открой меню → «Банк» и напиши команду /магазин — бот покажет цены и список команд. /тег текст — свой тег под ником, /радуга — переливающийся ник. Покупки списывают монеты с баланса и остаются навсегда." },
+    { q: "✏ Как сменить ник", a: "В Банке напиши: /ник НовоеИмя. Ник стоит 500 монет. Вся история сообщений останется под старым ником — это нормально: историю не переписывают." },
+    { q: "⚠️ Как пожаловаться на игрока", a: "Открой меню → «Пожаловаться». Опиши, что произошло, и укажи ник нарушителя. Жалобу увидит администрация. Ложные жалобы — тоже нарушение правил." },
+    { q: "🛑 Меня забанили — что делать", a: "Бан даётся за нарушение правил сайта. Срок банов зависит от нарушения. Если считаешь бан ошибочным — попроси друга написать администрации через почту бота 🤖." },
+    { q: "💬 Кому писать, если что-то сломалось", a: "О любых багах сообщай создателю сайта — контакты есть в самом низу страницы. Список последних обновлений тоже там, в блоке «Обновления»." }
+  ];
+  QA.forEach(x => {
+    const d = document.createElement("details");
+    d.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:12px;margin-top:8px;overflow:hidden";
+    const s = document.createElement("summary");
+    s.textContent = x.q;
+    s.style.cssText = "cursor:pointer;padding:12px;font-weight:600;font-size:14px;list-style:none;user-select:none";
+    d.appendChild(s);
+    const a = document.createElement("div");
+    a.textContent = x.a;
+    a.style.cssText = "padding:0 12px 12px;font-size:13px;opacity:.9;line-height:1.5";
+    d.appendChild(a);
+    p.appendChild(d);
+  });
+  const foot = document.createElement("div");
+  foot.innerHTML = '<div style="font-size:12px;opacity:.55;margin-top:12px">Не нашёл ответ? Напиши создателю — контакты в подвале сайта 🙂</div>';
+  p.appendChild(foot);
+  ov.appendChild(p);
 }
 
 /* ---------- белая круглая кнопка ---------- */
