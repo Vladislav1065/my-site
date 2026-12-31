@@ -4987,35 +4987,29 @@ sweep();
 setInterval(sweep, 5000);
 })();
 
-/* ===== ПАТЧ: Личный бот создателя — My Seed ===== */
+/* ===== ПАТЧ: Личный бот создателя — My Seed (полная почта) ===== */
 (function () {
-const BOT_NAME = "My Seed"; /* ← имя бота, как его видят участники */
+const BOT_NAME = "My Seed";
 const BOT_KEY = "site_botmsgs";
 const BOT_AVATAR = "🤖";
 
 function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
 function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function fmt(t) { try { return new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
 function allProfiles() {
-  const out = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.indexOf("site_profile_") === 0) {
-      try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
-    }
+const out = [];
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k && k.indexOf("site_profile_") === 0) {
+    try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
   }
-  return out;
+}
+return out;
 }
 function diaOf(p) {
-  const c = p.dia || p.uid || p.ID || p.id;
-  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
-}
-function findPlayer(q) {
-  q = (q || "").trim().toLowerCase(); if (!q) return null;
-  let hit = allProfiles().find(x => diaOf(x.p).toLowerCase() === q);
-  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase() === q);
-  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase().indexOf(q) >= 0);
-  return hit || null;
+const c = p.dia || p.uid || p.ID || p.id;
+return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
 }
 function msgs() { try { return JSON.parse(localStorage.getItem(BOT_KEY) || "[]"); } catch (e) { return []; } }
 function saveM(l) { localStorage.setItem(BOT_KEY, JSON.stringify(l.slice(-300))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
@@ -5024,25 +5018,105 @@ function lastRead(n) { return parseInt(localStorage.getItem(readKey(n)) || "0", 
 function forMe(m, n) { return m.to === "all" || m.to === n; }
 function unread(n) { return msgs().filter(m => forMe(m, n) && m.t > lastRead(n)).length; }
 
-/* ---------- кнопка 🤖 ---------- */
+/* ---------- кнопка 🤖 и бейдж ---------- */
 const botBtn = document.createElement("button");
 botBtn.textContent = BOT_AVATAR;
 botBtn.title = BOT_NAME + " — почта бота";
-botBtn.style.cssText = "position:fixed;left:16px;bottom:328px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#2b4d3b;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit";
+botBtn.style.cssText = "position:fixed;left:16px;bottom:328px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#2b4d3b;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit;display:none";
 const bBadge = document.createElement("span");
 bBadge.style.cssText = "position:absolute;top:-4px;right:-4px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 5px;display:none";
 botBtn.appendChild(bBadge);
+document.body.appendChild(botBtn);
 function refreshBadge() {
-  const n = me();
-  if (!n) { botBtn.style.display = "none"; return; }
-  botBtn.style.display = "block";
-  const u = unread(n);
-  bBadge.style.display = u ? "block" : "none";
-  bBadge.textContent = u;
+botBtn.style.display = "none";
 }
+
 setInterval(refreshBadge, 3000);
 refreshBadge();
-})();   /* ← ЭТУ СТРОКУ ДОБАВЛЯЕМ — закрывает патч бота */
+
+/* ---------- окно почты ---------- */
+let ov = null;
+function closeMail() { if (ov) { ov.remove(); ov = null; } refreshBadge(); }
+function openMail() {
+const n = me();
+if (!n) { alert("Почта доступна участникам сайта."); return; }
+closeMail();
+ov = document.createElement("div");
+ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+document.body.appendChild(ov);
+ov.onclick = e => { if (e.target === ov) closeMail(); };
+const p = document.createElement("div");
+Object.assign(p.style, { width: "min(500px,94vw)", maxHeight: "84vh", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit", display: "flex", flexDirection: "column" });
+p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+  '<div><b style="font-size:17px">🤖 ' + esc(BOT_NAME) + ' — почта</b> <span id="msUn" style="font-size:12px;opacity:.7"></span></div>' +
+  '<button id="msX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+p.querySelector("#msX").onclick = closeMail;
+
+const form = document.createElement("div");
+if (isCreatorOnly()) {
+  form.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:12px;padding:10px;margin-bottom:8px";
+  form.innerHTML = '<div style="font-size:12px;opacity:.75;margin-bottom:6px">✉ Письмо от имени бота</div>';
+  const sel = document.createElement("select");
+  sel.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px";
+  const oA = document.createElement("option"); oA.value = "all"; oA.textContent = "📢 Всем участникам"; sel.appendChild(oA);
+  allProfiles().forEach(x => {
+    const o = document.createElement("option"); o.value = x.nick;
+    const d = diaOf(x.p);
+    o.textContent = d ? x.nick + " (" + d + ")" : x.nick;
+    sel.appendChild(o);
+  });
+  const ta = document.createElement("textarea");
+  ta.placeholder = "Текст письма…";
+  ta.style.cssText = "width:100%;box-sizing:border-box;min-height:60px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px;margin-top:6px;resize:vertical";
+  const fb = document.createElement("button");
+  fb.textContent = "📨 Отправить";
+  fb.style.cssText = "margin-top:6px;width:100%;padding:9px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  fb.onclick = function () {
+    const t = ta.value.trim();
+    if (!t) { alert("Напиши текст письма."); return; }
+    const l = msgs(); l.push({ t: Date.now(), to: sel.value, from: "bot", text: t.slice(0, 500) }); saveM(l);
+    if (typeof siteLog === "function") siteLog("bot", "🤖 " + BOT_NAME + " → " + (sel.value === "all" ? "всем" : sel.value) + ": «" + t.slice(0, 40) + "…»");
+    ta.value = "";
+    setTimeout(renderList, 100);
+  };
+  form.appendChild(sel); form.appendChild(ta); form.appendChild(fb);
+}
+p.appendChild(form);
+
+const list = document.createElement("div");
+list.style.cssText = "flex:1;overflow-y:auto;min-height:200px";
+p.appendChild(list);
+function renderList() {
+  const mine = msgs().filter(m => forMe(m, n)).slice().reverse().slice(0, 60);
+  const rd = lastRead(n);
+  list.innerHTML = "";
+  if (!mine.length) list.innerHTML = '<div style="opacity:.7">Писем пока нет 📭 Здесь появятся приветствия, уведомления и рассылки от бота.</div>';
+  mine.forEach(m => {
+    const isNew = m.t > rd;
+    const r = document.createElement("div");
+    r.style.cssText = "background:" + (isNew ? "#223047" : "#20242f") + ";border-radius:12px;padding:10px;margin-top:8px;border:" + (isNew ? "1px solid #2b6cb0" : "1px solid transparent");
+    r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:3px">' + (isNew ? "🆕 " : "") + esc(BOT_NAME) + " · " + fmt(m.t) + '</div>' +
+      '<div style="font-size:14px;opacity:.95;white-space:pre-wrap">' + esc(m.text) + '</div>';
+    list.appendChild(r);
+  });
+  const u = unread(n);
+  p.querySelector("#msUn").textContent = u ? "· непрочитанных: " + u : "";
+}
+renderList();
+
+/* прочитано — закрываем или через 2 секунды после открытия */
+function markRead() {
+  localStorage.setItem(readKey(n), String(Date.now()));
+  refreshBadge();
+  const u2 = document.getElementById("msUn"); /* бейдж в списке обновится сам */
+}
+setTimeout(markRead, 2000);
+setInterval(function () { if (ov) renderList(); }, 5000);
+ov.appendChild(p);
+}
+botBtn.onclick = openMail;
+window.openMySeed = openMail;
+})();
 
 /* ===== ПАТЧ: Подвал — соглашение, правила, обновления (редактор), контакты ===== */
 (function () {
@@ -5767,17 +5841,16 @@ bBtn.onclick = function () {
 };
 })();
 
-/* ===== ПАТЧ: Официальный бот — приветствия, роли, письма, новости ===== */
+/* ===== ПАТЧ: Официальное уведомление — новости, письма, роли ===== */
 (function () {
 const BOT_NAME = "Официальное уведомление";
-const BOT_AV = "📣";
 const OFF_KEY = "site_offmsgs";
 const NEWS_KEY = "site_news";
 const ROLES = [
-  { r: 3, name: "Администратор" },
-  { r: 2, name: "Модератор" },
-  { r: 1, name: "Хелпер" },
-  { r: 0, name: "Участник (снять роль)" }
+{ r: 3, name: "Администратор" },
+{ r: 2, name: "Модератор" },
+{ r: 1, name: "Хелпер" },
+{ r: 0, name: "Участник (снять роль)" }
 ];
 
 function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
@@ -5786,233 +5859,205 @@ function isCreatorOnly() { try { return !!(typeof isCreator === "function" && is
 function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
 function saveP(n, p) { p._ts = Date.now(); localStorage.setItem("site_profile_" + n, JSON.stringify(p)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
 function allProfiles() {
-  const out = [];
-  for (let i = 0; i < localStorage.length; i++) {
-    const k = localStorage.key(i);
-    if (k && k.indexOf("site_profile_") === 0) out.push(k.slice(13));
-  }
-  return out.sort();
+const out = [];
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k && k.indexOf("site_profile_") === 0) out.push(k.slice(13));
+}
+return out.sort();
 }
 function diaOf(p) {
-  const c = p.dia || p.uid || p.ID || p.id;
-  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+const c = p.dia || p.uid || p.ID || p.id;
+return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
 }
-function fmt(t) { try { return new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
-
-function msgs() { try { return JSON.parse(localStorage.getItem(OFF_KEY) || "[]"); } catch (e) { return []; } }
-function saveM(l) { localStorage.setItem(OFF_KEY, JSON.stringify(l.slice(-300))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function rankOf(n) { const p = profOf(n); return p && typeof p.rank === "number" ? p.rank : 0; }
+function isBoss() {
+const n = me(); if (!n) return false;
+if (isCreatorOnly()) return true;
+const p = profOf(n);
+return !!(p && (p.rank >= 3 || p.role === "admin"));
+}
+function offMsgs() { try { return JSON.parse(localStorage.getItem(OFF_KEY) || "[]"); } catch (e) { return []; } }
+function saveOff(l) { localStorage.setItem(OFF_KEY, JSON.stringify(l.slice(-300))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function reply(to, text) { const l = offMsgs(); l.push({ t: Date.now(), to: to, from: "bot", text: text }); saveOff(l); }
 function news() { try { return JSON.parse(localStorage.getItem(NEWS_KEY) || "[]"); } catch (e) { return []; } }
 function saveNews(l) { localStorage.setItem(NEWS_KEY, JSON.stringify(l.slice(-100))); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
-function reply(to, text) { const l = msgs(); l.push({ t: Date.now(), to: to, from: "bot", text: text }); saveM(l); }
+function fmt(t) { try { return new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
 function readKey(n) { return "site_offread_" + n; }
-function unread(n) { const lr = parseInt(localStorage.getItem(readKey(n)) || "0", 10) || 0; return msgs().filter(m => (m.to === n || m.to === "all") && m.t > lr).length; }
+function lastRead(n) { return parseInt(localStorage.getItem(readKey(n)) || "0", 10) || 0; }
+function forMe(m, n) { return m.to === "all" || m.to === n; }
+function unread(n) { return offMsgs().filter(m => forMe(m, n) && m.t > lastRead(n)).length; }
 
-/* ---------- приветствие новичка ---------- */
-let lastUsers = "";
+/* ---------- приветствие новичку ---------- */
 setInterval(function () {
-  try {
-    const u = localStorage.getItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users") || "{}";
-    if (lastUsers && u !== lastUsers) {
-      const old = JSON.parse(lastUsers), nu = JSON.parse(u);
-      Object.keys(nu).forEach(n => {
-        if (!old[n] && n !== me()) {
-          const l = msgs();
-          l.push({ t: Date.now(), to: n, from: "bot", text: "Здравствуйте, " + n + "! Добро пожаловать на сайт 🎉 Я " + BOT_NAME + ". Здесь вы найдёте правила в подвале сайта, банк 🏦 для покупок и почту бота 🤖. Хорошего времяпрепровождения!" });
-          saveM(l);
-          if (typeof siteLog === "function") siteLog("bot", "📣 Приветствие новичку: " + n);
-        }
-      });
-    }
-    lastUsers = u;
-  } catch (e) {}
-}, 5000);
+const n = me(); if (!n) return;
+const key = "site_offgreet_" + n;
+if (localStorage.getItem(key)) return;
+if (!profOf(n)) return;
+localStorage.setItem(key, "1");
+reply(n, "👋 Привет, " + esc(n) + "! Добро пожаловать на сайт. Свежие новости и объявления администрации — во вкладке «Новости».");
+}, 4000);
 
-/* ---------- назначение ролей ---------- */
-function setRole(nick, role) {
-  const p = profOf(nick); if (!p) return false;
-  p.rank = role.r;
-  if (role.r > 0) p.pos = role.name; else p.pos = "";
-  saveP(nick, p);
-  try {
-    const users = JSON.parse(localStorage.getItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users") || "{}");
-    if (users[nick]) { users[nick].rank = role.r; localStorage.setItem(typeof LS_USERS !== "undefined" ? LS_USERS : "site_users", JSON.stringify(users)); }
-  } catch (e) {}
-  if (typeof siteLog === "function") siteLog("staff", "📣 Роль изменена: " + nick + " → " + role.name + " (" + me() + ")");
-  reply(nick, role.r > 0
-    ? "🎉 Вы назначены на должность <b>" + esc(role.name) + "</b>! Примите наши поздравления. Напоминание: следите за порядком и подавайте пример другим."
-    : "ℹ️ С вас снята административная роль. Теперь вы обычный участник.");
-  return true;
-}
-
-/* ---------- кнопка 📣 ---------- */
-const oBtn = document.createElement("button");
-oBtn.textContent = BOT_AV;
-oBtn.title = BOT_NAME;
-oBtn.style.cssText = "position:fixed;left:16px;bottom:540px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#2b3b5f;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit";
-const oBadge = document.createElement("span");
-oBadge.style.cssText = "position:absolute;top:-4px;right:-4px;background:#e5484d;color:#fff;font-size:11px;font-weight:700;border-radius:8px;padding:1px 5px;display:none";
-oBtn.appendChild(oBadge);
-document.body.appendChild(oBtn);
-setInterval(function () {
-  const n = me();
-  if (!n) { oBtn.style.display = "none"; return; }
-  oBtn.style.display = "block";
-  const u = unread(n);
-  oBadge.style.display = u ? "block" : "none";
-  oBadge.textContent = u;
-}, 3000);
-
+/* ---------- окно ---------- */
 let ov = null, tab = "news";
-function closeO() { if (ov) { ov.remove(); ov = null; } }
-oBtn.onclick = function () {
-  const n = me();
-  if (!n) { alert(BOT_NAME + " доступен участникам сайта."); return; }
-  closeO();
-  ov = document.createElement("div");
-  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
-  document.body.appendChild(ov);
-  ov.onclick = e => { if (e.target === ov) closeO(); };
-  tab = isCreatorOnly() ? "news" : "news";
-  render();
+function closeOff() { if (ov) { ov.remove(); ov = null; } localStorage.setItem(readKey(me()), String(Date.now())); }
+window.openOffBot = function () {
+const n = me();
+if (!n) { alert("Раздел доступен участникам сайта."); return; }
+closeOff();
+ov = document.createElement("div");
+ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+document.body.appendChild(ov);
+ov.onclick = e => { if (e.target === ov) closeOff(); };
+tab = "news";
+render();
 };
 
-function mkSelect(w) {
-  const s = document.createElement("select");
-  s.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
-  w.appendChild(s); return s;
-}
-function mkArea(w, ph) {
-  const t = document.createElement("textarea");
-  t.placeholder = ph;
-  t.style.cssText = "width:100%;box-sizing:border-box;min-height:80px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
-  w.appendChild(t); return t;
-}
-
 function render() {
-  const n = me(); if (!n) return;
-  const boss = isCreatorOnly();
-  const p = document.createElement("div");
-  Object.assign(p.style, { width: "min(540px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
-  const nav = document.createElement("div");
-  nav.style.cssText = "display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap";
-  const tabs = [["news", "📰 Новости"], ["mail", "📩 Письма"]];
-  if (boss) tabs.push(["roles", "🛠 Роли"], ["send", "✉ От имени бота"]);
-  tabs.forEach(t => {
-    const b = document.createElement("button");
-    b.textContent = t[1];
-    b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (tab === t[0] ? "#2b6cb0" : "#232733") + ";color:#eee";
-    b.onclick = () => { tab = t[0]; render(); };
-    nav.appendChild(b);
-  });
-  const body = document.createElement("div");
-  p.insertAdjacentHTML("afterbegin", '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px">' + BOT_AV + " " + BOT_NAME + '</b><button id="oX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>');
-  p.appendChild(nav); p.appendChild(body);
-  p.querySelector("#oX").onclick = closeO;
+const n = me(); if (!n) return;
+const p = document.createElement("div");
+Object.assign(p.style, { width: "min(540px,94vw)", maxHeight: "84vh", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit", display: "flex", flexDirection: "column" });
+p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+  '<b style="font-size:17px">📣 ' + esc(BOT_NAME) + '</b>' +
+  '<button id="obX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>';
+p.querySelector("#obX").onclick = closeOff;
 
-  if (tab === "news") {
-    if (boss) {
-      const form = document.createElement("div");
-      form.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-bottom:10px";
-      form.innerHTML = '<div style="font-weight:600;margin-bottom:6px">📰 Новая новость для всех участников</div>';
-      const it = document.createElement("input");
-      it.placeholder = "Заголовок, например: Поздравляю вас с 31-м декабря 2026 года!";
-      it.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
-      const ta2 = document.createElement("textarea");
-      ta2.placeholder = "Текст новости…";
-      ta2.style.cssText = "width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
-      const nres = document.createElement("div");
-      const nbtn = document.createElement("button");
-      nbtn.textContent = "📢 Опубликовать всем";
-      nbtn.style.cssText = "margin-top:8px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
-      nbtn.onclick = function () {
-        const tt = it.value.trim(), tx = ta2.value.trim();
-        if (!tt || !tx) { nres.innerHTML = '<div style="color:#ff9b9b;margin-top:6px">Заполни заголовок и текст.</div>'; return; }
-        const l = news(); l.push({ t: Date.now(), title: tt, text: tx }); saveNews(l);
-        reply("all", "📰 Новая новость: <b>" + esc(tt) + "</b>\n" + esc(tx));
-        if (window.botNotify) allProfiles().forEach(nk => botNotify(nk, "📰 " + tt + " — читайте в «Официальном уведомлении»."));
-        if (typeof siteLog === "function") siteLog("bot", "📰 Новость опубликована: " + tt);
-        nres.innerHTML = '<div style="color:#9be8b0;margin-top:6px">✔ Опубликовано — увидят все участники.</div>';
-        it.value = ""; ta2.value = "";
-        setTimeout(render, 100);
-      };
-      form.appendChild(it); form.appendChild(ta2); form.appendChild(nbtn); form.appendChild(nres);
-      body.appendChild(form);
-    }
-    const l = news().slice().reverse();
-    if (!l.length) body.insertAdjacentHTML("beforeend", '<div style="opacity:.7">Новостей пока нет 📰</div>');
-    l.forEach(x => {
-      const r = document.createElement("div");
-      r.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:14px;padding:12px;margin-top:8px";
-      r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:4px">📰 ' + fmt(x.t) + '</div>' +
-        '<div style="font-weight:700;font-size:15px;margin-bottom:4px">' + esc(x.title) + '</div>' +
-        '<div style="font-size:14px;opacity:.9;white-space:pre-wrap">' + esc(x.text) + '</div>';
-      body.appendChild(r);
-    });
-  }
+const nav = document.createElement("div");
+nav.style.cssText = "display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap";
+[["news", "📰 Новости"], ["mail", "✉ Почта"], ["roles", "🎖 Должности"]].forEach(t => {
+  if (t[0] === "roles" && !isBoss()) return;
+  const b = document.createElement("button");
+  b.textContent = t[1];
+  b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (tab === t[0] ? "#2b6cb0" : "#232733") + ";color:#eee";
+  b.onclick = () => { tab = t[0]; render(); };
+  nav.appendChild(b);
+});
+p.appendChild(nav);
 
- else if (tab === "mail") {
-    const lr = parseInt(localStorage.getItem(readKey(n)) || "0", 10) || 0;
-    const list = msgs().filter(m => m.to === n || m.to === "all").slice().reverse().slice(0, 50);
-    if (!list.length) body.innerHTML = '<div style="opacity:.7">Писем пока нет 📭</div>';
-    list.forEach(m => {
-      const r = document.createElement("div");
-      r.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px" + (m.t > lr ? ";outline:1px solid #2b6cb0" : "");
-      r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:3px">' + BOT_AV + " " + BOT_NAME + (m.to === "all" ? " · всем" : " · тебе лично") + " · " + fmt(m.t) + '</div>' +
-        '<div>' + (m.t > lr ? "🆕 " : "") + esc(m.text) + '</div>';
-      body.appendChild(r);
-    });
-    localStorage.setItem(readKey(n), String(Date.now()));
-  } else if (tab === "roles") {
-    body.innerHTML = '<div style="font-weight:600;margin-bottom:8px">🛠 Назначение на должности</div>' +
-      '<div style="font-size:13px;opacity:.75;margin-bottom:8px">Выберите участника и роль. При снятии роли его должность в профиле обнуляется.</div>';
-    const sel = mkSelect(body);
-    allProfiles().forEach(nk => {
-      const o = document.createElement("option"); o.value = nk;
-      let label = nk;
-      const pp = profOf(nk);
-      if (pp) { const d = diaOf(pp); if (d) label = nk + " (" + d + ")"; }
-      o.textContent = label; sel.appendChild(o);
-    });
-    const selR = mkSelect(body);
-    selR.style.marginTop = "8px";
-    ROLES.forEach(r => { const o = document.createElement("option"); o.value = String(r.r); o.textContent = r.name; selR.appendChild(o); });
-    const res = document.createElement("div"); body.appendChild(res);
+const body = document.createElement("div");
+body.style.cssText = "flex:1;overflow-y:auto;min-height:220px";
+p.appendChild(body);
+
+if (tab === "news") {
+  if (isBoss()) {
+    const form = document.createElement("div");
+    form.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:12px;padding:10px;margin-bottom:10px";
+    form.innerHTML = '<div style="font-weight:600;margin-bottom:6px">📰 Новая новость для всех участников</div>';
+    const it = document.createElement("input");
+    it.placeholder = "Заголовок, например: С наступающим Новым годом!";
+    it.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+    const ta = document.createElement("textarea");
+    ta.placeholder = "Текст новости…";
+    ta.style.cssText = "width:100%;box-sizing:border-box;min-height:70px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px;resize:vertical";
+    const res = document.createElement("div");
     const go = document.createElement("button");
-    go.textContent = "✔ Назначить";
-    go.style.cssText = "margin-top:10px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+    go.textContent = "📢 Опубликовать всем";
+    go.style.cssText = "margin-top:8px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
     go.onclick = function () {
-      const nk = sel.value, rr = parseInt(selR.value, 10);
-      const role = ROLES.find(x => x.r === rr);
-      if (setRole(nk, role)) res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ ' + esc(nk) + " → " + esc(role.name) + '. Уведомление отправлено.</div>';
-      else res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Профиль не найден.</div>';
+      const tt = it.value.trim(), tx = ta.value.trim();
+      if (!tt || !tx) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:6px">Заполни заголовок и текст.</div>'; return; }
+      const l = news(); l.push({ t: Date.now(), title: tt, text: tx }); saveNews(l);
+      reply("all", "📰 <b>" + esc(tt) + "</b>\n" + esc(tx));
+      if (window.botNotify) allProfiles().forEach(nk => botNotify(nk, "📰 " + tt + " — читайте в «Официальном уведомлении»."));
+      if (typeof siteLog === "function") siteLog("bot", "📰 Новость опубликована: " + tt);
+      res.innerHTML = '<div style="color:#9be8b0;margin-top:6px">✔ Опубликовано — увидят все участники.</div>';
+      it.value = ""; ta2 = ta; ta.value = "";
+      setTimeout(render, 100);
     };
-    body.appendChild(go);
-  } else if (tab === "send") {
-    body.innerHTML = '<div style="font-weight:600;margin-bottom:8px">✉ Письмо от имени бота</div>';
-    const sel = mkSelect(body);
+    form.appendChild(it); form.appendChild(ta); form.appendChild(go); form.appendChild(res);
+    body.appendChild(form);
+  }
+  const rd = lastRead(n);
+  const l = news().slice().reverse();
+  if (!l.length) body.insertAdjacentHTML("beforeend", '<div style="opacity:.7">Новостей пока нет 📰 Здесь появятся праздники и объявления администрации.</div>');
+  l.forEach(x => {
+    const isNew = x.t > rd;
+    const r = document.createElement("div");
+    r.style.cssText = "background:" + (isNew ? "#223047" : "#20242f") + ";border-radius:12px;padding:12px;margin-top:8px;border:" + (isNew ? "1px solid #2b6cb0" : "1px solid transparent");
+    r.innerHTML = (isNew ? '<div style="color:#8ab4ff;font-size:12px;margin-bottom:3px">🆕 Новая</div>' : "") +
+      '<div style="font-weight:700;font-size:15px">' + esc(x.title) + '</div>' +
+      '<div style="font-size:12px;opacity:.6;margin-top:2px">' + fmt(x.t) + '</div>' +
+      '<div style="font-size:14px;opacity:.9;margin-top:6px;white-space:pre-wrap">' + esc(x.text) + '</div>';
+    body.appendChild(r);
+  });
+} else if (tab === "mail") {
+  if (isBoss()) {
+    const form = document.createElement("div");
+    form.style.cssText = "background:#20242f;border:1px solid #2a3140;border-radius:12px;padding:10px;margin-bottom:10px";
+    form.innerHTML = '<div style="font-weight:600;margin-bottom:6px">✉ Письмо от имени «' + esc(BOT_NAME) + '»</div>';
+    const sel = document.createElement("select");
+    sel.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px";
     const oA = document.createElement("option"); oA.value = "all"; oA.textContent = "📢 Всем участникам"; sel.appendChild(oA);
     allProfiles().forEach(nk => {
       const o = document.createElement("option"); o.value = nk;
-      let label = nk; const pp = profOf(nk);
-      if (pp) { const d = diaOf(pp); if (d) label = nk + " (" + d + ")"; }
-      o.textContent = label; sel.appendChild(o);
+      const d = diaOf(profOf(nk) || {});
+      o.textContent = d ? nk + " (" + d + ")" : nk;
+      sel.appendChild(o);
     });
-    const ta = mkArea(body, "Текст письма…");
-    const res = document.createElement("div"); body.appendChild(res);
+    const ta = document.createElement("textarea");
+    ta.placeholder = "Текст письма…";
+    ta.style.cssText = "width:100%;box-sizing:border-box;min-height:60px;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px;margin-top:6px;resize:vertical";
+    const res = document.createElement("div");
     const go = document.createElement("button");
-    go.textContent = "📨 Отправить от имени бота";
-    go.style.cssText = "margin-top:10px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+    go.textContent = "📨 Отправить";
+    go.style.cssText = "margin-top:6px;width:100%;padding:9px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
     go.onclick = function () {
       const t = ta.value.trim();
-      if (!t) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Напишите текст письма.</div>'; return; }
-      reply(sel.value === "all" ? "all" : sel.value, t.slice(0, 500));
-      if (typeof siteLog === "function") siteLog("bot", "📣 Официальный бот → " + (sel.value === "all" ? "всем" : sel.value) + ": «" + t.slice(0, 40) + "…»");
-      res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ Отправлено.</div>';
+      if (!t) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:6px">Напиши текст письма.</div>'; return; }
+      reply(sel.value, t.slice(0, 500));
+      if (typeof siteLog === "function") siteLog("bot", "📣 " + BOT_NAME + " → " + (sel.value === "all" ? "всем" : sel.value));
+      res.innerHTML = '<div style="color:#9be8b0;margin-top:6px">✔ Отправлено.</div>';
       ta.value = "";
+      setTimeout(render, 100);
     };
-    body.appendChild(go);
+    form.appendChild(sel); form.appendChild(ta); form.appendChild(go); form.appendChild(res);
+    body.appendChild(form);
   }
-  ov.appendChild(p);
+  const mine = offMsgs().filter(m => forMe(m, n)).slice().reverse().slice(0, 60);
+  const rd = lastRead(n);
+  if (!mine.length) body.insertAdjacentHTML("beforeend", '<div style="opacity:.7">Писем пока нет 📭 Здесь появятся письма от администрации.</div>');
+  mine.forEach(m => {
+    const isNew = m.t > rd;
+    const r = document.createElement("div");
+    r.style.cssText = "background:" + (isNew ? "#223047" : "#20242f") + ";border-radius:12px;padding:10px;margin-top:8px;border:" + (isNew ? "1px solid #2b6cb0" : "1px solid transparent");
+    r.innerHTML = '<div style="font-size:12px;opacity:.7;margin-bottom:3px">' + (isNew ? "🆕 " : "") + esc(BOT_NAME) + " · " + fmt(m.t) + '</div>' +
+      '<div style="font-size:14px;opacity:.95;white-space:pre-wrap">' + esc(m.text) + '</div>';
+    body.appendChild(r);
+  });
+} else if (tab === "roles") {
+  body.innerHTML = '<div style="font-weight:600;margin-bottom:8px">🎖 Назначение на должности</div>' +
+    '<div style="font-size:13px;opacity:.75;margin-bottom:8px">Выберите участника и роль. При снятии роли его должность в профиле обнуляется.</div>';
+  const sel = document.createElement("select");
+  sel.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px";
+  allProfiles().forEach(nk => {
+    const o = document.createElement("option"); o.value = nk;
+    const d = diaOf(profOf(nk) || {});
+    o.textContent = d ? nk + " (" + d + ")" : nk;
+    sel.appendChild(o);
+  });
+  const selR = document.createElement("select");
+  selR.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:8px;margin-top:8px";
+  ROLES.forEach(r => { const o = document.createElement("option"); o.value = String(r.r); o.textContent = r.name; selR.appendChild(o); });
+  const res = document.createElement("div"); body.appendChild(sel); body.appendChild(selR); body.appendChild(res);
+  const go = document.createElement("button");
+  go.textContent = "✔ Назначить";
+  go.style.cssText = "margin-top:10px;width:100%;padding:11px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+  go.onclick = function () {
+    const nk = sel.value, rr = parseInt(selR.value, 10);
+    const role = ROLES.find(x => x.r === rr);
+    const pp = profOf(nk);
+    if (!pp) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Профиль не найден.</div>'; return; }
+    pp.rank = role.r;
+    pp.role = role.r >= 3 ? "admin" : (role.r === 2 ? "mod" : (role.r === 1 ? "helper" : ""));
+    if (role.r === 0) { pp.tag = ""; pp.prefix = ""; }
+    saveP(nk, pp);
+    if (window.botNotify) botNotify(nk, "ℹ️ Служебное: ваша должность изменена на «" + role.name + "».");
+    if (typeof siteLog === "function") siteLog("staff", "🎖 Должность " + nk + " → " + role.name + " · " + me());
+    res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ ' + esc(nk) + " → " + esc(role.name) + '. Уведомление отправлено.</div>';
+  };
+  body.appendChild(go);
+}
+ov.appendChild(p);
 }
 })();
 
@@ -6030,8 +6075,8 @@ try { const p = JSON.parse(localStorage.getItem("site_profile_" + me()) || "null
 const GROUPS = [
   { name: "👤 Профиль и общение", rows: [
     { emo: "👤", title: "Мой профиль", desc: "Обложка, аватар, баланс, возраст и соцсети", act: function () { if (window.openProfile) window.openProfile(me()); else alert("Профиль недоступен."); } },
-    { emo: "🤖", title: "My Seed — почта бота", desc: "Личные письма от бота и рассылки создателя", btn: "🤖" },
-    { emo: "📣", title: "Официальное уведомление", desc: "Новости сайта и сообщения от администрации", btn: "📣" }
+    { emo: "🤖", title: "My Seed — почта бота", desc: "Личные письма от бота и рассылки создателя", act: function () { if (window.openMySeed) window.openMySeed(); } },
+    { emo: "📣", title: "Официальное уведомление", desc: "Новости сайта, праздники и сообщения от администрации", act: function () { if (window.openOffBot) window.openOffBot(); } },
   ]},
   { name: "💰 Деньги", rows: [
     { emo: "💰", title: "Кошелёк", desc: "Баланс 🪙, история операций и ежедневный бонус", btn: "💰" },
@@ -6054,7 +6099,7 @@ const GROUPS = [
 ];
 
 /* значки старых кнопок, которые прячем — они открываются из меню */
-const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "📋", "🎵", "❓", "🚧", "🔒", "⚙️"];
+const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "📋", "🎵", "🚧", "🔒"];
 
 function findBtn(emo) {
   const all = document.querySelectorAll("button");
@@ -6070,26 +6115,12 @@ function findBtn(emo) {
 const KEEP_EMO = [];
 
 function hideOld() {
-  document.querySelectorAll("button, div, span, a").forEach(function (el) {
-    if (el === hub) return;
-    if (el.dataset && el.dataset.hubHidden) return;
-    const cs = getComputedStyle(el);
-    if (cs.position !== "fixed") return;
-    const t = (el.textContent || "").trim();
-    if (KEEP_EMO.indexOf(t) >= 0) return;
-    /* левая колонка кнопок (наши) */
-    const isLeft = cs.left !== "auto" && parseInt(cs.left, 10) >= 0 && parseInt(cs.left, 10) <= 60;
-    /* правый нижний угол — кнопки техработ и блокировки */
-    const isRightBottom = cs.right !== "auto" && parseInt(cs.right, 10) >= 0 && parseInt(cs.right, 10) <= 60 &&
-      parseInt(cs.bottom, 10) >= 0 && parseInt(cs.bottom, 10) <= 140;
-    /* не трогаем полноэкранные слои: техработы, блокировку, модалки */
-    const isFull = el.offsetWidth >= window.innerWidth * 0.8;
-    if (isFull) return;
-    if (isLeft || isRightBottom) {
-      el.dataset.hubHidden = "1";
-      el.style.opacity = "0";
-      el.style.pointerEvents = "none";
-    }
+  document.querySelectorAll("button").forEach(function (b) {
+    if (b === hub) return;
+    const t = (b.textContent || "").trim();
+    if (HIDE_EMO.indexOf(t) < 0) return;
+    const cs = getComputedStyle(b);
+    if (cs.position === "fixed") { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
   });
 }
 
@@ -6137,7 +6168,8 @@ function openHelp() {
 const hub = document.createElement("button");
 hub.textContent = "🧭";
 hub.title = "Меню сайта";
-hub.style.cssText = "position:fixed;left:16px;bottom:328px;z-index:10040;width:48px;height:48px;border-radius:50%;border:2px solid #d0d6e0;background:#fff;color:#222;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);font-family:inherit;display:none";
+const HUB_SHIFT = 60; /* ← отступ влево от центра: подбери так, чтобы кружок встал слева от кнопки чатов */
+hub.style.cssText = "position:fixed;left:calc(50% - " + HUB_SHIFT + "px);bottom:18px;transform:translateX(-50%);z-index:10040;width:48px;height:48px;border-radius:50%;border:2px solid #d0d6e0;background:#fff;color:#222;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);font-family:inherit;display:none";
 document.body.appendChild(hub);
 setInterval(function () {
   hub.style.display = me() ? "block" : "none";
