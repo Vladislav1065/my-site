@@ -6021,6 +6021,10 @@ function render() {
 function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
 function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
 function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function staffCheck() {
+try { const p = JSON.parse(localStorage.getItem("site_profile_" + me()) || "null"); return p && (typeof p.rank === "number" ? p.rank : 0) >= 1; } catch (e) { return false; }
+}
+
 
 /* ←←← МЕНЮ: разделы, пункты и подписи «для чего нужно» ←←← */
 const GROUPS = [
