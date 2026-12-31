@@ -5984,6 +5984,115 @@ function render() {
 }
 })();
 
+/* ===== ПАТЧ: Единый интерфейс — белый кружок со всем меню сайта ===== */
+(function () {
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+
+/* ←←← МЕНЮ: разделы, пункты и подписи «для чего нужно» ←←← */
+const GROUPS = [
+  { name: "👤 Профиль и общение", rows: [
+    { emo: "👤", title: "Мой профиль", desc: "Обложка, аватар, баланс, возраст и соцсети", act: function () { if (window.openProfile) window.openProfile(me()); else alert("Профиль недоступен."); } },
+    { emo: "🤖", title: "My Seed — почта бота", desc: "Личные письма от бота и рассылки создателя", btn: "🤖" },
+    { emo: "📣", title: "Официальный бот", desc: "Новости сайта и письма от администрации", btn: "📣" }
+  ]},
+  { name: "💰 Деньги", rows: [
+    { emo: "💰", title: "Кошелёк", desc: "Баланс 🪙, история операций и ежедневный бонус", btn: "💰" },
+    { emo: "🏦", title: "Банк", desc: "Магазин: тег, радужный ник, смена ника", btn: "🏦" }
+  ]},
+  { name: "🛡 Помощь и порядок", rows: [
+    { emo: "⚠️", title: "Пожаловаться", desc: "Отправить жалобу на игрока модерации", btn: "⚠️" },
+    { emo: "❓", title: "Вопрос хелперу", desc: "Задать вопрос администрации сайта", btn: "❓" }
+  ]},
+  { name: "🎵 Развлечения", rows: [
+    { emo: "🎵", title: "Музыка", desc: "Плеер и треки сайта", btn: "🎵" }
+  ]},
+  { name: "🛠 Управление сайтом", creator: true, rows: [
+    { emo: "📋", title: "Журнал логов", desc: "Все события сайта за последние 3 дня", btn: "📋" },
+    { emo: "🚧", title: "Техработы", desc: "Показать всем участникам экран техработ", btn: "🚧" },
+    { emo: "🔒", title: "Блокировка сайта", desc: "Заблокировать или разблокировать сайт", btn: "🔒" },
+    { emo: "⚙️", title: "Настройки сайта", desc: "Должности, права и управление", btn: "⚙️" }
+  ]}
+];
+
+/* значки старых кнопок, которые прячем — они открываются из меню */
+const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "📋", "🎵", "❓", "🚧", "🔒", "⚙️"];
+
+function findBtn(emo) {
+  const all = document.querySelectorAll("button");
+  for (const b of all) {
+    const t = (b.textContent || "").trim();
+    if (t !== emo) continue;
+    const cs = getComputedStyle(b);
+    if (cs.position === "fixed" && (b.style.left === "16px" || cs.left === "16px")) return b;
+  }
+  return null;
+}
+function hideOld() {
+  HIDE_EMO.forEach(e => {
+    const b = findBtn(e);
+    if (b) { b.style.opacity = "0"; b.style.pointerEvents = "none"; }
+  });
+}
+
+/* ---------- белая круглая кнопка ---------- */
+const hub = document.createElement("button");
+hub.textContent = "🧭";
+hub.title = "Меню сайта";
+hub.style.cssText = "position:fixed;left:16px;bottom:328px;z-index:10040;width:48px;height:48px;border-radius:50%;border:2px solid #d0d6e0;background:#fff;color:#222;font-size:20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.45);font-family:inherit;display:none";
+document.body.appendChild(hub);
+setInterval(function () {
+  hub.style.display = me() ? "block" : "none";
+  hideOld();
+}, 3000);
+hideOld();
+
+let ov = null;
+function closeHub() { if (ov) { ov.remove(); ov = null; } }
+hub.onclick = function () {
+  if (!me()) { alert("Меню доступно участникам сайта."); return; }
+  if (ov) { closeHub(); return; }
+  ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10055;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeHub(); };
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(460px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+    '<div><b style="font-size:17px">🧭 Меню сайта</b></div>' +
+    '<button id="hubX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>' +
+    '<div style="font-size:13px;opacity:.7;margin-bottom:8px">Всё в одном месте. Наведи на пункт — узнаешь, для чего он.</div>';
+  p.querySelector("#hubX").onclick = closeHub;
+
+  let first = true;
+  GROUPS.forEach(g => {
+    if (g.creator && !isCreatorOnly()) return;
+    if (!first) p.insertAdjacentHTML("beforeend", '<div style="height:1px;background:#2a3140;margin:12px 0"></div>');
+    first = false;
+    p.insertAdjacentHTML("beforeend", '<div style="font-size:12px;opacity:.6;font-weight:700;letter-spacing:.5px;margin-bottom:4px">' + esc(g.name) + '</div>');
+    g.rows.forEach(r => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:12px;padding:10px;background:#20242f;border-radius:12px;margin-top:6px;cursor:pointer";
+      row.onmouseenter = function () { row.style.background = "#262c39"; };
+      row.onmouseleave = function () { row.style.background = "#20242f"; };
+      row.innerHTML = '<div style="font-size:22px;width:28px;text-align:center">' + r.emo + '</div>' +
+        '<div><div style="font-weight:700;font-size:14px">' + esc(r.title) + '</div>' +
+        '<div style="font-size:12px;opacity:.7">' + esc(r.desc) + '</div></div>';
+      row.onclick = function () {
+        closeHub();
+        const b = r.btn ? findBtn(r.btn) : null;
+        if (b) { b.click(); return; }
+        if (r.act) { r.act(); return; }
+        alert("Функция не найдена на этой странице. Напиши создателю сайта, какой пункт меню не сработал 🙂");
+      };
+      p.appendChild(row);
+    });
+  });
+  ov.appendChild(p);
+};
+})();
+
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками, могилками, жалобами и логами) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
