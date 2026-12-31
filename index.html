@@ -3195,116 +3195,69 @@ return !!CLOUD_KEY && !!CLOUD_BIN;
 function cloudCollect() {
 const profiles = {};
 try {
-for (let i = 0; i < localStorage.length; i++) {
-  const k = localStorage.key(i);
-  if (k && k.indexOf("site_profile_") === 0) profiles[k.slice(13)] = localStorage.getItem(k);
-}
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) profiles[k.slice(13)] = localStorage.getItem(k);
+  }
 } catch (e) {}
 const obj = { profiles: profiles, updates: [] };
 try { obj.users = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) { obj.users = {}; }
 try { obj.groups = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) { obj.groups = {}; }
 try { obj.updates = JSON.parse(localStorage.getItem("site_updates") || "[]"); } catch (e) {}
+try { obj.reports = JSON.parse(localStorage.getItem("site_reports") || "[]"); } catch (e) { obj.reports = []; }
+try { obj.logs = JSON.parse(localStorage.getItem("site_logs") || "[]"); } catch (e) { obj.logs = []; }
 return obj;
 }
-function profParse(s) {
-try { return JSON.parse(s); } catch (e) { return null; }
+function mergeLists(a, b, keyOf) {
+const seen = {}; const out = [];
+(a || []).concat(b || []).forEach(function (x) {
+  const k = keyOf(x);
+  if (!seen[k]) { seen[k] = 1; out.push(x); }
+});
+out.sort(function (x, y) { return (x.t || 0) - (y.t || 0); });
+return out;
 }
 let _cloudSaveT = null;
 function cloudSave() {
 if (!cloudReady()) return;
 clearTimeout(_cloudSaveT);
 _cloudSaveT = setTimeout(function () {
-fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
-  .then(function (r) { return r.json(); })
-  .then(function (d) {
-    const rec = d && d.record ? d.record : {};
-    const local = cloudCollect();
-    const users = Object.assign({}, rec.users || {}, local.users || {});
-    const groups = Object.assign({}, rec.groups || {}, local.groups || {});
-    const cloudP = rec.profiles || {};
-    const locP = local.profiles || {};
-    const names = {};
-    Object.keys(cloudP).forEach(function (n) { names[n] = 1; });
-    Object.keys(locP).forEach(function (n) { names[n] = 1; });
-    const profiles = {};
-    Object.keys(names).forEach(function (n) {
-      const a = profParse(locP[n]);
-      const b = profParse(cloudP[n]);
-      let pick;
-      if (!b) pick = locP[n];
-      else if (!a) pick = cloudP[n];
-      else pick = ((a._ts || 0) >= (b._ts || 0)) ? locP[n] : cloudP[n];
-      if (pick) profiles[n] = pick;
-    });
-    const lu = local.updates || [];
-    const cu = rec.updates || [];
-    const updates = lu.length >= cu.length ? lu : cu;
-    return fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
-      body: JSON.stringify({ users: users, profiles: profiles, groups: groups, updates: updates })
-    });
-  }).catch(function () {});
+  fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      const rec = d && d.record ? d.record : {};
+      const local = cloudCollect();
+      const users = Object.assign({}, rec.users || {}, local.users || {});
+      const groups = Object.assign({}, rec.groups || {}, local.groups || {});
+      const cloudP = rec.profiles || {};
+      const locP = local.profiles || {};
+      const names = {};
+      Object.keys(cloudP).forEach(function (n) { names[n] = 1; });
+      Object.keys(locP).forEach(function (n) { names[n] = 1; });
+      const profiles = {};
+      Object.keys(names).forEach(function (n) {
+        const a = profParse(locP[n]);
+        const b = profParse(cloudP[n]);
+        let pick;
+        if (!b) pick = locP[n];
+        else if (!a) pick = cloudP[n];
+        else pick = ((a._ts || 0) >= (b._ts || 0)) ? locP[n] : cloudP[n];
+        if (pick) profiles[n] = pick;
+      });
+      const lu = local.updates || [];
+      const cu = rec.updates || [];
+      const updates = lu.length >= cu.length ? lu : cu;
+      const reports = mergeLists(rec.reports, local.reports, function (x) { return (x.t || 0) + "|" + (x.by || "") + "|" + (x.nick || ""); });
+      const logs = mergeLists(rec.logs, local.logs, function (x) { return (x.t || 0) + "|" + (x.type || "") + "|" + (x.text || ""); });
+      return fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Master-Key": CLOUD_KEY, "X-Bin-Versioning": "false" },
+        body: JSON.stringify({ users: users, profiles: profiles, groups: groups, updates: updates, reports: reports, logs: logs })
+      });
+    }).catch(function () {});
 }, 800);
 }
-function cloudLoad(cb) {
-if (!cloudReady()) { if (cb) cb(); return; }
-fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
-.then(function (r) { return r.json(); })
-.then(function (d) {
-  const rec = d && d.record ? d.record : {};
-  let applied = false;
-  try {
-    if (rec.users && Object.keys(rec.users).length) {
-      let local = {};
-      try { local = JSON.parse(localStorage.getItem(LS_USERS) || "{}"); } catch (e) {}
-      const merged = Object.assign({}, local, rec.users);
-      localStorage.setItem(LS_USERS, JSON.stringify(merged));
-      applied = true;
-    }
-    if (rec.profiles) {
-      for (const n in rec.profiles) {
-        const key = "site_profile_" + n;
-        const a = profParse(localStorage.getItem(key));
-        const b = profParse(rec.profiles[n]);
-        let need = false;
-        if (!a && b) need = true;
-        else if (a && b && (b._ts || 0) > (a._ts || 0)) need = true;
-        if (need) { localStorage.setItem(key, rec.profiles[n]); applied = true; }
-      }
-    }
-    if (rec.groups && Object.keys(rec.groups).length) {
-      let local = {};
-      try { local = JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"); } catch (e) {}
-      const merged = Object.assign({}, local, rec.groups);
-      localStorage.setItem(LS_GROUPS, JSON.stringify(merged));
-      applied = true;
-    }
-    if (rec.updates && rec.updates.length && localStorage.getItem("site_updates") !== JSON.stringify(rec.updates)) {
-      localStorage.setItem("site_updates", JSON.stringify(rec.updates)); applied = true;
-    }
-  } catch (e) {}
-  if (cb) cb();
-  if (applied) location.reload();
-})
-.catch(function () { if (cb) cb(); });
-}
-(function () {
-["saveUsers", "saveProfile", "saveGroupsDB", "saveUpdatesDB", "saveGroupMsgs"].forEach(function (name) {
-if (typeof window[name] === "function") {
-  const f = window[name];
-  window[name] = function () {
-    const args = arguments;
-    try {
-      if (name === "saveProfile" && args[0] && args[1] && typeof args[1] === "object") args[1]._ts = Date.now();
-    } catch (e) {}
-    const r = f.apply(this, args);
-    cloudSave();
-    return r;
-  };
-}
-});
-})();
+
 /* ===== ПАТЧ-ФИНАЛ: могилки удалений + заявки в облаке ===== */
 function profParse(s) {
 try { return JSON.parse(s); } catch (e) { return null; }
@@ -5004,52 +4957,72 @@ function openMod() {
 modBtn.onclick = openMod;
 })();
 
-/* ===== АВТООБНОВЛЕНИЕ v2 (с заявками и могилками) ===== */
+/* ===== АВТООБНОВЛЕНИЕ v2 (с заявками, могилками, жалобами и логами) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
 fetch("https://api.jsonbin.io/v3/b/" + CLOUD_BIN + "/latest", { headers: { "X-Master-Key": CLOUD_KEY } })
 .then(function (r) { return r.json(); })
 .then(function (d) {
-  const rec = d && d.record ? d.record : {};
-  let changed = false;
-  try {
-    if (rec.deleted && typeof rec.deleted === "object") {
-      const local = getDeleted();
-      let need = false;
-      Object.keys(rec.deleted).forEach(function (n) {
-        if (!local[n] || rec.deleted[n] > local[n]) { local[n] = rec.deleted[n]; need = true; }
-      });
-      if (need) localStorage.setItem("site_deleted", JSON.stringify(local));
+const rec = d && d.record ? d.record : {};
+let changed = false;
+try {
+  if (rec.deleted && typeof rec.deleted === "object") {
+    const local = getDeleted();
+    let need = false;
+    Object.keys(rec.deleted).forEach(function (n) {
+      if (!local[n] || rec.deleted[n] > local[n]) { local[n] = rec.deleted[n]; need = true; }
+    });
+    if (need) localStorage.setItem("site_deleted", JSON.stringify(local));
+  }
+  const del = getDeleted();
+  if (rec.users && JSON.stringify(rec.users) !== localStorage.getItem(LS_USERS)) {
+    const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_USERS) || "{}"), rec.users);
+    Object.keys(del).forEach(function (n) { delete merged[n]; });
+    localStorage.setItem(LS_USERS, JSON.stringify(merged)); changed = true;
+  }
+  if (rec.groups && JSON.stringify(rec.groups) !== localStorage.getItem(LS_GROUPS)) {
+    const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"), rec.groups);
+    localStorage.setItem(LS_GROUPS, JSON.stringify(merged)); changed = true;
+  }
+  if (rec.regreqs && rec.regreqs.length) {
+    const merged = mergeRegLists(getRegReqs(), rec.regreqs);
+    if (JSON.stringify(merged) !== localStorage.getItem("site_regreqs")) {
+      localStorage.setItem("site_regreqs", JSON.stringify(merged)); changed = true;
     }
-    const del = getDeleted();
-    if (rec.users && JSON.stringify(rec.users) !== localStorage.getItem(LS_USERS)) {
-      const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_USERS) || "{}"), rec.users);
-      Object.keys(del).forEach(function (n) { delete merged[n]; });
-      localStorage.setItem(LS_USERS, JSON.stringify(merged)); changed = true;
-    }
-    if (rec.groups && JSON.stringify(rec.groups) !== localStorage.getItem(LS_GROUPS)) {
-      const merged = Object.assign({}, JSON.parse(localStorage.getItem(LS_GROUPS) || "{}"), rec.groups);
-      localStorage.setItem(LS_GROUPS, JSON.stringify(merged)); changed = true;
-    }
-    if (rec.regreqs && rec.regreqs.length) {
-      const merged = mergeRegLists(getRegReqs(), rec.regreqs);
-      if (JSON.stringify(merged) !== localStorage.getItem("site_regreqs")) {
-        localStorage.setItem("site_regreqs", JSON.stringify(merged)); changed = true;
+  }
+  if (rec.reports && rec.reports.length) {
+    const old = JSON.parse(localStorage.getItem("site_reports") || "[]");
+    const seen = {}; const out = [];
+    old.concat(rec.reports).forEach(function (x) {
+      const k = x.t + "|" + x.by + "|" + x.nick;
+      if (!seen[k]) { seen[k] = 1; out.push(x); }
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    localStorage.setItem("site_reports", JSON.stringify(out)); changed = true;
+  }
+  if (rec.logs && rec.logs.length) {
+    const old = JSON.parse(localStorage.getItem("site_logs") || "[]");
+    const seen = {}; const out = [];
+    old.concat(rec.logs).forEach(function (x) {
+      const k = x.t + "|" + x.type;
+      if (!seen[k]) { seen[k] = 1; out.push(x); }
+    });
+    out.sort(function (a, b) { return a.t - b.t; });
+    localStorage.setItem("site_logs", JSON.stringify(out)); changed = true;
+  }
+  if (rec.profiles) {
+    for (const n in rec.profiles) {
+      if (del[n]) continue;
+      if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
+        localStorage.setItem("site_profile_" + n, rec.profiles[n]); changed = true;
       }
     }
-    if (rec.profiles) {
-      for (const n in rec.profiles) {
-        if (del[n]) continue;
-        if (localStorage.getItem("site_profile_" + n) !== rec.profiles[n]) {
-          localStorage.setItem("site_profile_" + n, rec.profiles[n]); changed = true;
-        }
-      }
-    }
-  } catch (e) {}
-  if (!changed) return;
-  try { mergeBase(); } catch (e) {}
-  refreshAll();
-  if (typeof renderChatsList === "function" && !activeView && document.getElementById("chatsOverlay").classList.contains("open")) renderChatsList();
+  }
+} catch (e) {}
+if (!changed) return;
+try { mergeBase(); } catch (e) {}
+refreshAll();
+if (typeof renderChatsList === "function" && !activeView && document.getElementById("chatsOverlay").classList.contains("open")) renderChatsList();
 })
 .catch(function () {});
 }, 60000);
