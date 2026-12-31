@@ -5237,6 +5237,178 @@ mo.observe(document.body, { childList: true });
 setInterval(build, 5000);
 })();
 
+/* ===== ПАТЧ: Валюта сайта — рубли, кошелёк и ежедневный бонус ===== */
+(function () {
+const START_BALANCE = 100;   /* стартовый баланс нового аккаунта */
+const DAILY_BONUS = 50;      /* размер ежедневного бонуса */
+const WALLET_KEY = "site_wallet_lastclaim";
+
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function saveP(n, p) {
+  p._ts = Date.now();
+  localStorage.setItem("site_profile_" + n, JSON.stringify(p));
+  if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} }
+}
+function balOf(n) { const p = profOf(n); return p && typeof p.balance === "number" ? p.balance : null; }
+function allProfiles() {
+  const out = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.indexOf("site_profile_") === 0) {
+      try { const p = JSON.parse(localStorage.getItem(k)); if (p) out.push({ nick: k.slice(13), p: p }); } catch (e) {}
+    }
+  }
+  return out;
+}
+function diaOf(p) {
+  const c = p.dia || p.uid || p.ID || p.id;
+  return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+function findPlayer(q) {
+  q = (q || "").trim().toLowerCase(); if (!q) return null;
+  let hit = allProfiles().find(x => diaOf(x.p).toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase() === q);
+  if (!hit) hit = allProfiles().find(x => x.nick.toLowerCase().indexOf(q) >= 0);
+  return hit || null;
+}
+function fmt(t) { try { return new Date(t).toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { return ""; } }
+
+/* ---------- стартовый баланс для новых и существующих ---------- */
+function ensureBalance() {
+  const n = me(); if (!n) return;
+  const p = profOf(n); if (!p) return;
+  if (typeof p.balance !== "number") { p.balance = START_BALANCE; saveP(n, p); }
+}
+setInterval(ensureBalance, 3000); ensureBalance();
+
+/* ---------- ежедневный бонус ---------- */
+function canClaim(n) {
+  const last = parseInt(localStorage.getItem(WALLET_KEY + "_" + n) || "0", 10);
+  return Date.now() - last > 20 * 3600 * 1000;
+}
+function claim(n) {
+  const p = profOf(n); if (!p) return;
+  p.balance = (p.balance || 0) + DAILY_BONUS;
+  saveP(n, p);
+  localStorage.setItem(WALLET_KEY + "_" + n, String(Date.now()));
+  if (typeof siteLog === "function") siteLog("money", "🪙 " + n + " получил ежедневный бонус +" + DAILY_BONUS + " 🪙");
+}
+
+/* ---------- история операций ---------- */
+const HIST_KEY = "site_moneyhist";
+function hist() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || "[]"); } catch (e) { return []; } }
+function pushHist(t) { const l = hist(); l.push(t); localStorage.setItem(HIST_KEY, JSON.stringify(l.slice(-300))); }
+
+/* ---------- кнопка 💰 ---------- */
+const wBtn = document.createElement("button");
+wBtn.textContent = "💰";
+wBtn.title = "Кошелёк";
+wBtn.style.cssText = "position:fixed;left:16px;bottom:432px;z-index:10030;width:44px;height:44px;border-radius:50%;border:none;background:#4d442b;color:#fff;font-size:17px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.4);font-family:inherit;display:none";
+document.body.appendChild(wBtn);
+setInterval(function () { wBtn.style.display = me() ? "block" : "none"; }, 3000);
+
+let ov = null, tab = "wallet";
+function closeW() { if (ov) { ov.remove(); ov = null; } }
+wBtn.onclick = function () {
+  const n = me(); if (!n) { alert("Кошелёк доступен участникам сайта."); return; }
+  closeW();
+  ov = document.createElement("div");
+  ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+  document.body.appendChild(ov);
+  ov.onclick = e => { if (e.target === ov) closeW(); };
+  tab = isCreatorOnly() ? "admin" : "wallet";
+  render();
+};
+
+function render() {
+  const n = me(); if (!n) return;
+  const p = document.createElement("div");
+  Object.assign(p.style, { width: "min(520px,94vw)", maxHeight: "84vh", overflowY: "auto", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit" });
+  const nav = document.createElement("div");
+  nav.style.cssText = "display:flex;gap:6px;margin-bottom:10px";
+  [["wallet", "💰 Кошелёк"], ["hist", "📜 История"], ["admin", "🛠 Управление"]].forEach(t => {
+    if (t[0] === "admin" && !isCreatorOnly()) return;
+    const b = document.createElement("button");
+    b.textContent = t[1];
+    b.style.cssText = "padding:8px 12px;border-radius:10px;border:1px solid #333a48;cursor:pointer;background:" + (tab === t[0] ? "#2b6cb0" : "#232733") + ";color:#eee";
+    b.onclick = () => { tab = t[0]; render(); };
+    nav.appendChild(b);
+  });
+  const body = document.createElement("div");
+  p.appendChild(nav); p.appendChild(body);
+  p.insertAdjacentHTML("afterbegin", '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:17px">💰 Кошелёк сайта</b><button id="wX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>');
+  p.querySelector("#wX").onclick = closeW;
+
+  if (tab === "wallet") {
+    const bal = balOf(n) || 0;
+    body.innerHTML = '<div style="text-align:center;background:#1c212b;border-radius:14px;padding:20px">' +
+      '<div style="opacity:.75;font-size:13px">Баланс ' + esc(n) + '</div>' +
+      '<div style="font-size:34px;font-weight:800;color:#ffd97a;margin-top:6px">' + bal.toLocaleString("ru-RU") + ' 🪙</div>' +
+      '<div style="font-size:13px;opacity:.7;margin-top:4px">сайт-рубли</div></div>';
+    const cb = document.createElement("button");
+    cb.style.cssText = "margin-top:12px;padding:12px;border:none;border-radius:12px;cursor:pointer;width:100%;font-size:15px;font-weight:700";
+    if (canClaim(n)) {
+      cb.textContent = "🎁 Забрать ежедневный бонус +" + DAILY_BONUS + " 🪙";
+      cb.style.background = "#2b6cb0"; cb.style.color = "#fff";
+      cb.onclick = function () { claim(n); render(); };
+    } else {
+      const last = parseInt(localStorage.getItem(WALLET_KEY + "_" + n) || "0", 10);
+      const left = Math.ceil((20 * 3600 * 1000 - (Date.now() - last)) / 3600000);
+      cb.textContent = "⏳ Бонус будет доступен через ~" + left + " ч";
+      cb.style.background = "#232733"; cb.style.color = "#8a8f9a"; cb.disabled = true;
+    }
+    body.appendChild(cb);
+  } else if (tab === "hist") {
+    const mine = hist().filter(x => x.who === n).slice().reverse();
+    if (!mine.length) body.innerHTML = '<div style="opacity:.7">Операций пока нет 📭</div>';
+    mine.forEach(x => {
+      const r = document.createElement("div");
+      r.style.cssText = "background:#20242f;border-radius:12px;padding:10px;margin-top:8px";
+      const pos = x.d > 0;
+      r.innerHTML = '<div style="font-size:12px;opacity:.7">' + fmt(x.t) + '</div>' +
+        '<div>' + (pos ? '<b style="color:#9be8b0">+' : '<b style="color:#ffb3b3">−') + Math.abs(x.d) + ' 🪙</b> · ' + esc(x.why) + '</div>';
+      body.appendChild(r);
+    });
+  } else {
+    const inp = document.createElement("input");
+    inp.placeholder = "Кому: ник или ID (U-003)";
+    inp.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+    const amt = document.createElement("input");
+    amt.placeholder = "Сколько 🪙 (для списания поставь минус)";
+    amt.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px";
+    const why = document.createElement("input");
+    why.placeholder = "Причина (необязательно)";
+    why.style.cssText = "width:100%;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px;margin-top:8px";
+    const res = document.createElement("div");
+    const send = document.createElement("button");
+    send.textContent = "🪙 Начислить / списать";
+    send.style.cssText = "margin-top:10px;padding:11px 20px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer;width:100%";
+    send.onclick = function () {
+      const hit = findPlayer(inp.value);
+      const d = parseInt(amt.value, 10);
+      if (!hit) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Игрок не найден.</div>'; return; }
+      if (!d || isNaN(d)) { res.innerHTML = '<div style="color:#ff9b9b;margin-top:8px">Укажи число 🪙.</div>'; return; }
+      const pp = hit.p;
+      pp.balance = Math.max(0, (typeof pp.balance === "number" ? pp.balance : START_BALANCE) + d);
+      saveP(hit.nick, pp);
+      pushHist({ t: Date.now(), who: hit.nick, d: d, why: (why.value.trim() || (d > 0 ? "Начисление от создателя" : "Списание от создателя")) + " (" + me() + ")" });
+      if (typeof siteLog === "function") siteLog("money", "🪙 " + (d > 0 ? "Начислено" : "Списано") + " " + Math.abs(d) + " 🪙: " + hit.nick + " · " + me());
+      res.innerHTML = '<div style="color:#9be8b0;margin-top:8px">✔ ' + esc(hit.nick) + ": теперь у него " + pp.balance.toLocaleString("ru-RU") + ' 🪙</div>';
+      inp.value = ""; amt.value = ""; why.value = "";
+    };
+    body.appendChild(inp); body.appendChild(amt); body.appendChild(why); body.appendChild(send); body.appendChild(res);
+    const inf = document.createElement("div");
+    inf.style.cssText = "font-size:13px;opacity:.75;margin-top:12px";
+    inf.innerHTML = 'Настройки экономики: стартовый баланс ' + START_BALANCE + ' 🪙, ежедневный бонус ' + DAILY_BONUS + ' 🪙. Чтобы поменять — правь константы в начале патча.';
+    body.appendChild(inf);
+  }
+  ov.appendChild(p);
+}
+})();
+
 /* ===== АВТООБНОВЛЕНИЕ v2 (с заявками, могилками, жалобами и логами) ===== */
 setInterval(function () {
 if (!cloudReady()) return;
