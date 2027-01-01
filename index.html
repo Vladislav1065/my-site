@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+<meta name="yandex-verification" content="834f3cb8cca785d8" />
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>My Side</title>
@@ -6090,26 +6091,37 @@ const GROUPS = [
   { name: "🎵 Развлечения", rows: [
     { emo: "🎵", title: "Музыка", desc: "Плеер и треки сайта", btn: "🎵" }
   ]},
-  { name: "🛠 Управление сайтом", creator: true, rows: [
-    { emo: "📋", title: "Журнал логов", desc: "Все события сайта за последние 3 дня", btn: "📋" },
-    { emo: "🚧", title: "Техработы", desc: "Показать всем участникам экран техработ", btn: "🚧" },
-    { emo: "🔒", title: "Блокировка сайта", desc: "Заблокировать или разблокировать сайт", btn: "🔒" },
-    { emo: "⚙️", title: "Настройки сайта", desc: "Должности, права и управление", btn: "⚙️" }
-  ]}
+ { name: "🛠 Управление сайтом", creator: true, rows: [
+  { emo: "📋", title: "Журнал логов", desc: "Все события сайта за последние 3 дня", btn: "📋" },
+  { emo: "🚧", title: "Техработы", desc: "Показать всем участникам экран техработ", act: function () { if (!pressBtn(/техработ/i)) alert("Кнопка техработ не найдена."); } },
+  { emo: "🔒", title: "Блокировка сайта", desc: "Заблокировать или разблокировать сайт", act: function () { if (!pressBtn(/заблокир|открыть сайт/i)) alert("Кнопка блокировки не найдена."); } },
+  { emo: "⚙️", title: "Настройки сайта", desc: "Должности, права и управление", btn: "⚙️" },
+  { emo: "🎖", title: "Звания и права", desc: "Консоль: звание текстом, право цифрой", act: function () { if (window.openRanks) window.openRanks(); } }
+]}
 ];
 
 /* значки старых кнопок, которые прячем — они открываются из меню */
 const HIDE_EMO = ["🤖", "💰", "🏦", "📣", "⚠️", "⚖️", "📋", "🎵", "❓", "?"];
 
 function findBtn(emo) {
-  const all = document.querySelectorAll("button");
-  for (const b of all) {
-    const t = (b.textContent || "").trim();
-    if (t !== emo) continue;
-    const cs = getComputedStyle(b);
-    if (cs.position === "fixed" && (b.style.left === "16px" || cs.left === "16px")) return b;
-  }
-  return null;
+const all = document.querySelectorAll("button");
+for (const b of all) {
+  const t = (b.textContent || "").trim();
+  if (t.indexOf(emo) < 0) continue;
+  const cs = getComputedStyle(b);
+  if (cs.position === "fixed" && (b.style.left === "16px" || cs.left === "16px")) return b;
+}
+return null;
+}
+function pressBtn(re) {
+const all = document.querySelectorAll("button");
+for (const b of all) {
+  const cs = getComputedStyle(b);
+  if (cs.position !== "fixed") continue;
+  const t = (b.textContent || "") + " " + (b.title || "");
+  if (re.test(t)) { b.click(); return true; }
+}
+return false;
 }
 /* кнопки, которые НЕ прячем (впиши сюда эмодзи, если что-то нужное пропадёт) */
 const KEEP_EMO = [];
@@ -6394,6 +6406,140 @@ if (typeof renderChatsList === "function" && !activeView && document.getElementB
 
 refreshAll();
 applySiteLock();
+
+/* ===== ПАТЧ: Звания и права — команды создателя ===== */
+(function () {
+function esc(s) { return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function me() { return (typeof currentUser === "function" ? currentUser() : "") || ""; }
+function isCreatorOnly() { try { return !!(typeof isCreator === "function" && isCreator()); } catch (e) { return false; } }
+function profOf(n) { try { return JSON.parse(localStorage.getItem("site_profile_" + n) || "null"); } catch (e) { return null; } }
+function saveP(n, p) { p._ts = Date.now(); localStorage.setItem("site_profile_" + n, JSON.stringify(p)); if (typeof cloudSave === "function") { try { cloudSave(); } catch (e) {} } }
+function allProfiles() {
+const out = [];
+for (let i = 0; i < localStorage.length; i++) {
+  const k = localStorage.key(i);
+  if (k && k.indexOf("site_profile_") === 0) out.push(k.slice(13));
+}
+return out.sort();
+}
+function diaOf(p) {
+const c = p.dia || p.uid || p.ID || p.id;
+return (typeof c === "string" && /^[A-ZА-ЯЁ]-\d{1,4}$/i.test(c.trim())) ? c.trim().toUpperCase() : "";
+}
+function findPlayer(q) {
+q = (q || "").trim().toLowerCase(); if (!q) return null;
+let hit = allProfiles().find(nk => diaOf(profOf(nk) || {}).toLowerCase() === q);
+if (!hit) hit = allProfiles().find(nk => nk.toLowerCase() === q);
+if (!hit) hit = allProfiles().find(nk => nk.toLowerCase().indexOf(q) >= 0);
+return hit || null;
+}
+const RANK_NAMES = { 0: "Участник", 1: "Хелпер", 2: "Модератор", 3: "Администратор" };
+const FORBIDDEN_TAGS = ["создатель", "owner", "админ", "администратор", "модератор"];
+
+function setRank(nk, r) {
+const p = profOf(nk); if (!p) return "Профиль не найден.";
+r = parseInt(r, 10);
+if (!(r >= 0 && r <= 3)) return "Право — цифра от 0 до 3.";
+p.rank = r;
+p.role = r >= 3 ? "admin" : (r === 2 ? "mod" : (r === 1 ? "helper" : ""));
+if (r === 0) { p.tag = ""; p.prefix = ""; }
+saveP(nk, p);
+if (typeof siteLog === "function") siteLog("role", "🎖 Право " + nk + " → " + r + " (" + RANK_NAMES[r] + ") · " + me());
+if (window.botNotify) botNotify(nk, "ℹ️ Служебное: ваше право изменено на «" + RANK_NAMES[r] + "».");
+return "✔ " + nk + " → право " + r + " (" + RANK_NAMES[r] + ")";
+}
+function setTag(nk, tag) {
+const p = profOf(nk); if (!p) return "Профиль не найден.";
+if (FORBIDDEN_TAGS.some(f => tag.toLowerCase() === f)) return "Такой тег ставить нельзя 🚫";
+p.tag = tag;
+saveP(nk, p);
+if (typeof siteLog === "function") siteLog("role", "🎖 Тег " + nk + " → «" + tag + "» · " + me());
+if (window.botNotify) botNotify(nk, "ℹ️ Служебное: вам присвоено звание «" + tag + "».");
+return "✔ " + nk + " → тег «" + tag + "»";
+}
+
+/* команды из строки */
+function runCmd(s) {
+s = (s || "").trim(); if (!s) return "Пустая команда.";
+const sp = s.indexOf(" ");
+const head = (sp < 0 ? s : s.slice(0, sp)).toLowerCase();
+const rest = sp < 0 ? "" : s.slice(sp + 1).trim();
+if (head === "/помощь" || head === "помощь")
+  return "Команды:\n/звание Ник Текст тега — поставить звание\n/право Ник 0..3 — установить право цифрой\n/снять Ник — снять право и звание\n/список — все участники с их правами и званиями";
+if (head === "/список" || head === "список") {
+  return allProfiles().map(nk => {
+    const p = profOf(nk) || {};
+    const r = typeof p.rank === "number" ? p.rank : 0;
+    const tag = p.tag || "";
+    const d = diaOf(p);
+    return nk + (d ? " (" + d + ")" : "") + " — право " + r + (tag ? ", звание: " + tag : "");
+  }).join("\n") || "Профилей нет.";
+}
+if (!rest) return "Не хватает аргументов. /помощь — список команд.";
+const sp2 = rest.indexOf(" ");
+const nick = (sp2 < 0 ? rest : rest.slice(0, sp2)).trim();
+const arg = sp2 < 0 ? "" : rest.slice(sp2 + 1).trim();
+if (head === "/звание" || head === "звание") {
+  if (!arg) return "Напиши: /звание Ник Текст звания";
+  const hit = findPlayer(nick); if (!hit) return "Игрок не найден: " + nick;
+  return setTag(hit, arg.slice(0, 30));
+}
+if (head === "/право" || head === "право") {
+  const hit = findPlayer(nick); if (!hit) return "Игрок не найден: " + nick;
+  return setRank(hit, arg);
+}
+if (head === "/снять" || head === "снять") {
+  const hit = findPlayer(nick); if (!hit) return "Игрок не найден: " + nick;
+  const p = profOf(hit);
+  p.rank = 0; p.role = ""; p.tag = ""; p.prefix = "";
+  saveP(hit, p);
+  if (typeof siteLog === "function") siteLog("role", "🎖 Сняты право и звание: " + hit + " · " + me());
+  return "✔ " + hit + " — право и звание сняты";
+}
+return "Не понял команду. /помощь — список команд.";
+}
+
+/* окно консоли */
+let ov = null;
+function closeRC() { if (ov) { ov.remove(); ov = null; } }
+window.openRanks = function () {
+if (!isCreatorOnly()) { alert("Консоль званий доступна только создателю."); return; }
+closeRC();
+ov = document.createElement("div");
+ov.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:10060;display:flex;align-items:center;justify-content:center";
+document.body.appendChild(ov);
+ov.onclick = e => { if (e.target === ov) closeRC(); };
+const p = document.createElement("div");
+Object.assign(p.style, { width: "min(520px,94vw)", maxHeight: "84vh", background: "#171a21", color: "#eee", borderRadius: "16px", padding: "18px", boxSizing: "border-box", boxShadow: "0 12px 40px rgba(0,0,0,.6)", fontFamily: "inherit", display: "flex", flexDirection: "column" });
+p.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">' +
+  '<b style="font-size:17px">🎖 Звания и права</b>' +
+  '<button id="rcX" style="background:none;border:none;color:#8ab4ff;cursor:pointer;font-size:20px">✕</button></div>' +
+  '<div style="font-size:12px;opacity:.7;margin-bottom:8px">Примеры: /звание Max Тех администратор · /право Max 2 · /снять Max · /список</div>';
+p.querySelector("#rcX").onclick = closeRC;
+const out = document.createElement("div");
+out.style.cssText = "flex:1;overflow-y:auto;min-height:180px;background:#20242f;border-radius:12px;padding:10px;font-size:13px;white-space:pre-wrap";
+out.textContent = "/помощь — список команд";
+const row = document.createElement("div");
+row.style.cssText = "display:flex;gap:8px;margin-top:10px";
+const inp = document.createElement("input");
+inp.placeholder = "/звание Ник Текст · /право Ник 0-3 · /снять Ник · /список";
+inp.style.cssText = "flex:1;box-sizing:border-box;background:#232733;color:#eee;border:1px solid #333a48;border-radius:10px;padding:10px";
+const go = document.createElement("button");
+go.textContent = "➤";
+go.style.cssText = "padding:10px 16px;border:none;border-radius:10px;background:#2b6cb0;color:#fff;cursor:pointer";
+function doRun() {
+  const r = runCmd(inp.value);
+  out.textContent = r + "\n\n" + out.textContent;
+  inp.value = "";
+}
+go.onclick = doRun;
+inp.onkeydown = e => { if (e.key === "Enter") doRun(); };
+row.appendChild(inp); row.appendChild(go);
+p.appendChild(out); p.appendChild(row);
+ov.appendChild(p);
+setTimeout(function () { inp.focus(); }, 100);
+};
+})();
 </script>
 </body>
 </html>
